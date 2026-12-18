@@ -1,0 +1,296 @@
+{
+  "today": "2026-12-21",
+  "generated_by": "data/generate.py",
+  "seed": 20261221,
+  "attrition": {
+    "measurable_until": "2026-11-21",
+    "cohorts": {
+      "2026-06": {
+        "hired": 16,
+        "left_within_30d": 8
+      },
+      "2026-07": {
+        "hired": 14,
+        "left_within_30d": 3
+      },
+      "2026-08": {
+        "hired": 14,
+        "left_within_30d": 1
+      },
+      "2026-09": {
+        "hired": 17,
+        "left_within_30d": 2
+      },
+      "2026-10": {
+        "hired": 17,
+        "left_within_30d": 3
+      },
+      "2026-11": {
+        "hired": 10,
+        "left_within_30d": 0
+      }
+    },
+    "by_hub_since_2026_09": {
+      "HUB-Q7": {
+        "hired": 11,
+        "left_within_30d": 1
+      },
+      "HUB-TD": {
+        "hired": 12,
+        "left_within_30d": 3
+      },
+      "HUB-BT": {
+        "hired": 11,
+        "left_within_30d": 0
+      },
+      "HUB-GV": {
+        "hired": 10,
+        "left_within_30d": 1
+      }
+    },
+    "missing_start_date": 4,
+    "not_yet_measurable": 23
+  },
+  "failed_deliveries": {
+    "last_week": {
+      "start": "2026-12-14",
+      "end": "2026-12-20",
+      "attempts": 20332,
+      "failed": 2504,
+      "rate_pct": 12.3,
+      "by_hub": {
+        "HUB-Q7": {
+          "attempts": 5273,
+          "failed": 488,
+          "rate_pct": 9.3
+        },
+        "HUB-TD": {
+          "attempts": 4531,
+          "failed": 852,
+          "rate_pct": 18.8
+        },
+        "HUB-BT": {
+          "attempts": 5715,
+          "failed": 562,
+          "rate_pct": 9.8
+        },
+        "HUB-GV": {
+          "attempts": 4813,
+          "failed": 602,
+          "rate_pct": 12.5
+        }
+      },
+      "reasons": {
+        "customer_unreachable": 797,
+        "out_of_time": 472,
+        "rescheduled": 440,
+        "wrong_address": 301,
+        "refused": 192,
+        "cod_not_ready": 133,
+        "not_recorded": 110,
+        "unclassified": 41,
+        "weather": 18
+      }
+    },
+    "week_before": {
+      "start": "2026-12-07",
+      "end": "2026-12-13",
+      "attempts": 20178,
+      "failed": 2403,
+      "rate_pct": 11.9,
+      "by_hub": {
+        "HUB-Q7": {
+          "attempts": 5235,
+          "failed": 510,
+          "rate_pct": 9.7
+        },
+        "HUB-TD": {
+          "attempts": 4530,
+          "failed": 670,
+          "rate_pct": 14.8
+        },
+        "HUB-BT": {
+          "attempts": 5391,
+          "failed": 549,
+          "rate_pct": 10.2
+        },
+        "HUB-GV": {
+          "attempts": 5022,
+          "failed": 674,
+          "rate_pct": 13.4
+        }
+      },
+      "reasons": {
+        "customer_unreachable": 823,
+        "rescheduled": 466,
+        "wrong_address": 305,
+        "out_of_time": 273,
+        "refused": 209,
+        "cod_not_ready": 145,
+        "not_recorded": 119,
+        "unclassified": 44,
+        "weather": 19
+      }
+    },
+    "last_4_weeks": {
+      "start": "2026-11-23",
+      "end": "2026-12-20",
+      "attempts": 77872,
+      "failed": 8667,
+      "rate_pct": 11.1,
+      "by_hub": {
+        "HUB-Q7": {
+          "attempts": 20884,
+          "failed": 1899,
+          "rate_pct": 9.1
+        },
+        "HUB-TD": {
+          "attempts": 17332,
+          "failed": 2405,
+          "rate_pct": 13.9
+        },
+        "HUB-BT": {
+          "attempts": 20206,
+          "failed": 1975,
+          "rate_pct": 9.8
+        },
+        "HUB-GV": {
+          "attempts": 19450,
+          "failed": 2388,
+          "rate_pct": 12.3
+        }
+      },
+      "reasons": {
+        "customer_unreachable": 2970,
+        "rescheduled": 1708,
+        "wrong_address": 1165,
+        "out_of_time": 939,
+        "refused": 755,
+        "cod_not_ready": 490,
+        "not_recorded": 409,
+        "unclassified": 170,
+        "weather": 61
+      }
+    }
+  },
+  "scans": {
+    "true_rows": 77872,
+    "duplicates_injected": 1351,
+    "raw_rows": 79223,
+    "old_app_shippers": 27
+  },
+  "roster_noise": {
+    "left_company": 3,
+    "unknown_id": 2,
+    "duplicate_rows": 2,
+    "blank_shift": 3
+  },
+  "staffing": {
+    "2026-12-21": {
+      "HUB-Q7": {
+        "forecast": 809,
+        "confirmed_fte": 22.0,
+        "unconfirmed": 0,
+        "required": 21,
+        "target": 24,
+        "status": "tight"
+      },
+      "HUB-TD": {
+        "forecast": 625,
+        "confirmed_fte": 17.0,
+        "unconfirmed": 0,
+        "required": 16,
+        "target": 18,
+        "status": "tight"
+      },
+      "HUB-BT": {
+        "forecast": 754,
+        "confirmed_fte": 20.5,
+        "unconfirmed": 0,
+        "required": 19,
+        "target": 21,
+        "status": "tight"
+      },
+      "HUB-GV": {
+        "forecast": 736,
+        "confirmed_fte": 20.0,
+        "unconfirmed": 0,
+        "required": 19,
+        "target": 21,
+        "status": "tight"
+      }
+    },
+    "2026-12-22": {
+      "HUB-Q7": {
+        "forecast": 608,
+        "confirmed_fte": 19.0,
+        "unconfirmed": 1,
+        "required": 16,
+        "target": 18,
+        "status": "ok"
+      },
+      "HUB-TD": {
+        "forecast": 865,
+        "confirmed_fte": 16.0,
+        "unconfirmed": 1,
+        "required": 22,
+        "target": 25,
+        "status": "short"
+      },
+      "HUB-BT": {
+        "forecast": null,
+        "confirmed_fte": 21.5,
+        "unconfirmed": 0,
+        "status": "unknown"
+      },
+      "HUB-GV": {
+        "forecast": 670,
+        "confirmed_fte": 17.0,
+        "unconfirmed": 1,
+        "required": 17,
+        "target": 19,
+        "status": "tight"
+      }
+    },
+    "2026-12-23": {
+      "HUB-Q7": {
+        "forecast": 754,
+        "confirmed_fte": 20.5,
+        "unconfirmed": 0,
+        "required": 19,
+        "target": 21,
+        "status": "tight"
+      },
+      "HUB-TD": {
+        "forecast": 736,
+        "confirmed_fte": 20.0,
+        "unconfirmed": 0,
+        "required": 19,
+        "target": 21,
+        "status": "tight"
+      },
+      "HUB-BT": {
+        "forecast": 754,
+        "confirmed_fte": 20.5,
+        "unconfirmed": 0,
+        "required": 19,
+        "target": 21,
+        "status": "tight"
+      },
+      "HUB-GV": {
+        "forecast": 791,
+        "confirmed_fte": 21.5,
+        "unconfirmed": 0,
+        "required": 20,
+        "target": 22,
+        "status": "tight"
+      }
+    }
+  },
+  "forecast_missing": [
+    [
+      "2026-12-22",
+      "HUB-BT"
+    ]
+  ]
+}
