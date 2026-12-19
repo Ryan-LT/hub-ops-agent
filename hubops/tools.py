@@ -217,7 +217,7 @@ def early_attrition(db: sqlite3.Connection, hub: Optional[str] = None) -> tuple:
         cohorts.append(c)
     done = [c for c in cohorts if c["complete"]]
     change = round(done[-1]["rate_pct"] - done[0]["rate_pct"], 1)
-    recent_from = until - dt.timedelta(90)  # about the last 3 months of measurable hires
+    recent_from = dt.date.fromisoformat(cohorts[-3]["month"] + "-01")  # last 3 hiring months with data
     params["recent_from"] = recent_from.isoformat()
     by_hub = sorted(({"hub": HUB_NAMES[r["home_hub"]], "hired": r["hired"], "left_within_30d": r["left_30d"],
                       "rate_pct": pct(r["left_30d"], r["hired"])} for r in db.execute(AT_BY_HUB, params)),
