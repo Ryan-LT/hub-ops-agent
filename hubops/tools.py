@@ -8,6 +8,7 @@ goes to the model, the trace (SQL, parameters, cleaning rules) goes to the user.
 from __future__ import annotations
 
 import datetime as dt
+import math
 import os
 import re
 import sqlite3
@@ -61,6 +62,16 @@ def resolve_period(period: str, start_date: Optional[str], end_date: Optional[st
         raise ToolError(f"Unknown period {period!r}. Use one of: {', '.join(PERIODS)}")
     label, start, end = spans[period]
     return f"{label} ({start} to {end})", start, end
+
+
+def resolve_day(date: str) -> dt.date:
+    words = {"today": 0, "tomorrow": 1, "day_after_tomorrow": 2}
+    if date in words:
+        return TODAY + dt.timedelta(words[date])
+    try:
+        return dt.date.fromisoformat(date)
+    except ValueError:
+        raise ToolError("date must be 'today', 'tomorrow', 'day_after_tomorrow' or YYYY-MM-DD")
 
 
 # ---- failed deliveries ------------------------------------------------------
@@ -123,6 +134,59 @@ def failed_deliveries(db: sqlite3.Connection, period: str = "last_week", hub: Op
     return result, trace
 
 
+# ---- staffing ---------------------------------------------------------------
+ST_ROSTER = """SELECT hub_id, SUM(fte) AS confirmed, SUM(fte IS NULL) AS unconfirmed
+FROM roster WHERE roster_date = :day AND excluded_by IS NULL GROUP BY hub_id"""
+ST_FORECAST = "SELECT hub_id, parcels FROM forecast WHERE forecast_date = :day"
+ST_EXCLUDED = """SELECT excluded_by, hub_id, shipper_id, shipper_raw FROM roster
+WHERE roster_date = :day AND excluded_by IS NOT NULL ORDER BY excluded_by"""
+ROSTER_RANGE = "SELECT MIN(roster_date), MAX(roster_date) FROM roster"
+EXCLUDED_WHY = {"C1": "HR says the shipper has left", "C2": "shipper ID not in HR",
+                "U1": "listed twice, counted once", "H1": "hub not recognised"}
+
+
+def staffing_gap(db: sqlite3.Connection, date: str = "tomorrow", hub: Optional[str] = None) -> tuple:
+    day, hid = resolve_day(date), resolve_hub(hub)
+    params = {"day": day.isoformat()}
+    trace = {"sql": [ST_ROSTER, ST_FORECAST, ST_EXCLUDED], "params": params, "rules": ["H1", "I1", "U1", "C1", "C2", "M1", "N1", "M2"]}
+    rel = {0: "today", 1: "tomorrow"}.get((day - TODAY).days, "")
+    label = f"{day} ({', '.join(x for x in (rel, day.strftime('%A')) if x)})"
+    roster = {r["hub_id"]: r for r in db.execute(ST_ROSTER, params)}
+    if not roster:
+        first, last = db.execute(ROSTER_RANGE).fetchone()
+        return {"date": label, "note": f"No roster for this date. Rosters exist for {first} to {last}."}, trace
+    forecast = {r["hub_id"]: r["parcels"] for r in db.execute(ST_FORECAST, params)}
+    hubs, notes = [], []
+    for h in [hid] if hid else list(HUB_NAMES):
+        confirmed = roster[h]["confirmed"] if h in roster else 0.0
+        unconfirmed = roster[h]["unconfirmed"] if h in roster else 0
+        row = {"hub": HUB_NAMES[h], "confirmed_shippers": confirmed or 0.0, "unconfirmed_on_roster": unconfirmed}
+        if h not in forecast:
+            row["status"] = "unknown: no forecast"
+            notes.append(f"{HUB_NAMES[h]}: no parcel forecast for {day}, so its need is not estimated (rule M2)")
+        else:
+            required = math.ceil(forecast[h] / PARCELS_PER_SHIPPER)
+            target = math.ceil(required * (1 + BUFFER))
+            status = "short" if confirmed < required else "tight" if confirmed < target else "ok"
+            row.update({"forecast_parcels": forecast[h], "required_shippers": required, "target_with_buffer": target,
+                        "short_by": max(0, math.ceil(required - confirmed)),
+                        "below_target_by": max(0, math.ceil(target - confirmed)), "status": status})
+        if unconfirmed:
+            notes.append(f"{HUB_NAMES[h]}: {unconfirmed} roster row(s) with no shift, not counted (rule M1)")
+        hubs.append(row)
+    for r in db.execute(ST_EXCLUDED, params):
+        if not hid or r["hub_id"] == hid:
+            where = HUB_NAMES.get(r["hub_id"], "unknown hub")
+            notes.append(f"{where}: roster row for {r['shipper_id'] or r['shipper_raw']!r} left out, "
+                         f"{EXCLUDED_WHY[r['excluded_by']]} (rule {r['excluded_by']})")
+    by = lambda s: [h["hub"] for h in hubs if h["status"].startswith(s)]
+    result = {"date": label, "standard": f"{PARCELS_PER_SHIPPER} parcels per shipper per day, {int(BUFFER * 100)}% buffer",
+              "hubs": hubs, "short_hubs": by("short"), "tight_hubs": by("tight"), "ok_hubs": by("ok"),
+              "no_forecast_hubs": by("unknown"), "data_notes": notes}
+    trace["rows"] = sum(1 for _ in db.execute("SELECT 1 FROM roster WHERE roster_date = :day", params))
+    return result, trace
+
+
 # ---- schemas the model sees -------------------------------------------------
 HUB_ARG = {"type": "string", "description": "Hub name or ID; leave out for all hubs. Hubs: District 7 (HUB-Q7), "
                                             "Thu Duc (HUB-TD), Binh Thanh (HUB-BT), Go Vap (HUB-GV)."}
@@ -141,8 +205,13 @@ TOOL_SCHEMAS = [
            "hub": HUB_ARG,
            "start_date": {"type": "string", "description": "YYYY-MM-DD, only with period 'custom'"},
            "end_date": {"type": "string", "description": "YYYY-MM-DD, only with period 'custom'"}}),
+    _tool("staffing_gap",
+          "For a day, per hub: shippers needed (handbook standard), shippers confirmed on the roster, and whether "
+          "the hub is short, tight or ok.",
+          {"date": {"type": "string", "description": "'today', 'tomorrow', 'day_after_tomorrow' or YYYY-MM-DD"},
+           "hub": HUB_ARG}),
 ]
-TOOLS = {"failed_deliveries": failed_deliveries}
+TOOLS = {"failed_deliveries": failed_deliveries, "staffing_gap": staffing_gap}
 
 
 def run_tool(name: str, args: dict, db: sqlite3.Connection) -> tuple:
