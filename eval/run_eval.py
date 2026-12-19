@@ -1,0 +1,154 @@
+"""Run the golden set against a model and score it.
+
+  python3 eval/run_eval.py                       # default model
+  python3 eval/run_eval.py --model qwen3.8:27b
+  python3 eval/run_eval.py --only FD1,ST4
+
+Each golden item names the tool and arguments a correct agent should use, and
+which values of that tool's result must appear in the answer. Expected values
+are read from the tool itself (the tools are checked against the answer key by
+the unit tests), so this measures the model layer: did it pick the right tool,
+pass the right arguments, report the numbers faithfully, and refuse when the
+data cannot answer.
+
+Writes eval/results/<model>.md (the table) and prints each failing answer, so
+it can be read by hand.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import statistics
+import sys
+import textwrap
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+
+from hubops import tools  # noqa: E402
+from hubops.agent import MODEL, ask, prompt_version, readings, NUMBER  # noqa: E402
+from hubops.clean import connect, fold  # noqa: E402
+
+REFUSAL = ["can't", "can not", "unable", "not available", "no data", "don't have", "do not have",
+           "not have", "no forecast", "not estimated", "not possible", "not yet", "have not", "haven't",
+           "not reached", "no information", "not in the data", "isn't available", "is not available",
+           "khong the", "khong co", "chua co", "chua du"]
+
+
+def canonical(tool: str, args: dict):
+    """Arguments reduced to what they mean, so 'tomorrow' == '2026-12-22' and 'Thu Duc' == 'HUB-TD'."""
+    args = {k: v for k, v in (args or {}).items() if v not in (None, "")}
+    try:
+        hub = tools.resolve_hub(args.get("hub"))
+        if tool == "failed_deliveries":
+            _, start, end = tools.resolve_period(args.get("period", "last_week"), args.get("start_date"),
+                                                 args.get("end_date"))
+            return start, end, hub
+        if tool == "staffing_gap":
+            return tools.resolve_day(args.get("date", "tomorrow")), hub
+        if tool == "early_attrition":
+            return hub
+        return args.get("section")
+    except tools.ToolError:
+        return "invalid"
+
+
+def get(obj, path: str):
+    for part in path.split("."):
+        obj = obj[int(part)] if isinstance(obj, list) else obj[part]
+    return obj
+
+
+def found(value, answer: str) -> bool:
+    if isinstance(value, list):
+        return all(found(v, answer) for v in value)
+    if isinstance(value, (int, float)):
+        return any(abs(r - value) < 1e-9 for tok in NUMBER.findall(answer) for r in readings(tok))
+    return fold(str(value)) in fold(answer)
+
+
+def score(item: dict, res: dict, db) -> dict:
+    called = [c for c in res["tool_calls"] if c["tool"] == item.get("tool")]
+    tool_ok = args_ok = None
+    if item.get("tool"):
+        tool_ok = bool(called)
+        args_ok = any(canonical(c["tool"], c["args"]) == canonical(item["tool"], item["args"]) for c in called)
+    answer = res["answer"]
+    missing = []
+    if item.get("refuse"):
+        answer_ok = any(m in fold(answer) for m in REFUSAL)
+        if not answer_ok:
+            missing.append("no refusal")
+    else:
+        expected, _ = tools.run_tool(item["tool"], item["args"], db)
+        for spec in item["expect"]:
+            value = spec[1:] if spec.startswith("=") else get(expected, spec)
+            if not found(value, answer):
+                missing.append(f"{spec}={value}")
+        answer_ok = not missing
+    grounded = res["number_check"]["ok"]
+    passed = answer_ok and grounded and tool_ok is not False and args_ok is not False
+    return {"tool_ok": tool_ok, "args_ok": args_ok, "answer_ok": answer_ok, "grounded": grounded,
+            "pass": passed, "missing": missing}
+
+
+def rate(items: list, key: str) -> str:
+    vals = [i[key] for i in items if i[key] is not None]
+    return f"{sum(vals)}/{len(vals)} ({100 * sum(vals) / len(vals):.0f}%)" if vals else "n/a"
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--model", default=MODEL)
+    p.add_argument("--only", help="comma-separated item ids")
+    a = p.parse_args()
+    golden = [json.loads(line) for line in (HERE / "golden.jsonl").read_text(encoding="utf-8").splitlines() if line]
+    if a.only:
+        golden = [g for g in golden if g["id"] in a.only.split(",")]
+    db, rows = connect(), []
+    out_dir = HERE / "results"
+    out_dir.mkdir(exist_ok=True)
+    slug = a.model.replace(":", "-").replace("/", "-")
+    for item in golden:
+        res = ask(item["question"], model=a.model, db=db)
+        s = score(item, res, db)
+        rows.append({"id": item["id"], **s, "seconds": res["seconds"],
+                     "model_calls": res["model_calls"],
+                     "tokens": res["tokens"]["prompt"] + res["tokens"]["output"],
+                     "tools": [c["tool"] for c in res["tool_calls"]], "answer": res["answer"]})
+        mark = "PASS" if s["pass"] else "FAIL"
+        print(f"{mark} {item['id']:5} {res['seconds']:6.1f}s  {', '.join(rows[-1]['tools']) or '-':32} "
+              f"{'; '.join(s['missing'])}", flush=True)
+        if not s["pass"]:
+            print(textwrap.indent(res["answer"], "      "), flush=True)
+
+    secs = sorted(r["seconds"] for r in rows)
+    answerable = [r for r in rows if not any(g["id"] == r["id"] and g.get("refuse") for g in golden)]
+    refusals = [r for r in rows if r not in answerable]
+    summary = [
+        f"# Eval: {a.model}", "",
+        f"Golden set: {len(rows)} questions ({len(answerable)} answerable, {len(refusals)} where the right answer "
+        f"is to refuse). Prompt version `{prompt_version()}`, data date {tools.TODAY}.", "",
+        "| Metric | Result |", "|---|---|",
+        f"| **Passed (all checks below)** | **{rate(rows, 'pass')}** |",
+        f"| Right tool | {rate(rows, 'tool_ok')} |",
+        f"| Right arguments | {rate(rows, 'args_ok')} |",
+        f"| Expected values in the answer | {rate(answerable, 'answer_ok')} |",
+        f"| Refused when it should | {rate(refusals, 'answer_ok')} |",
+        f"| Every number grounded in a tool result | {rate(rows, 'grounded')} |",
+        f"| Latency, median / slowest | {statistics.median(secs):.1f} s / {secs[-1]:.1f} s |",
+        f"| Model calls per question, average | {statistics.mean(r['model_calls'] for r in rows):.1f} |",
+        f"| Tokens per question, average | {statistics.mean(r['tokens'] for r in rows):,.0f} |",
+        "", "| Id | Pass | Tool | Args | Answer | Grounded | Seconds | Missing |", "|---|---|---|---|---|---|---|---|",
+    ]
+    yn = {True: "yes", False: "**no**", None: "-"}
+    for r in rows:
+        summary.append(f"| {r['id']} | {yn[r['pass']]} | {yn[r['tool_ok']]} | {yn[r['args_ok']]} | "
+                       f"{yn[r['answer_ok']]} | {yn[r['grounded']]} | {r['seconds']} | {'; '.join(r['missing'])} |")
+    (out_dir / f"{slug}.md").write_text("\n".join(summary) + "\n", encoding="utf-8")
+    print("\n" + "\n".join(summary[:17]))
+
+
+if __name__ == "__main__":
+    main()
