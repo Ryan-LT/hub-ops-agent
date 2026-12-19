@@ -26,6 +26,8 @@ def setup_logging(verbose: bool) -> None:
 
 def show(res: dict, sql: bool) -> None:
     print(f"\n{res['answer']}\n")
+    if res.get("blocked"):
+        print(f"  (blocked draft, kept in trace {res['trace_id']}: {res['draft'][:200]!r})\n")
     print("How this answer was made")
     if not res["tool_calls"]:
         print("  no tool was called")

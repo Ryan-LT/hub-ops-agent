@@ -56,6 +56,13 @@ class AgentLoop(unittest.TestCase):
         self.assertEqual(chat.sent[2]["tools"], [])  # the rewrite cannot call tools
         self.assertIn("14.9", chat.sent[2]["messages"][-1]["content"])
 
+    def test_answer_still_wrong_after_rewrite_is_blocked(self):
+        res = self.ask(scripted(call("early_attrition"), {"content": "It is 99.9%."}, {"content": "Still 99.9%."}))
+        self.assertTrue(res["blocked"])
+        self.assertEqual(res["number_check"]["ungrounded"], ["99.9"])
+        self.assertNotIn("It is 99.9%", res["answer"])
+        self.assertEqual(res["draft"], "It is 99.9%.")
+
     def test_answer_before_any_tool_gets_one_nudge(self):
         chat = scripted({"content": "One shipper handles 150 parcels."}, call("read_handbook", section="staffing"),
                         {"content": "One shipper handles 40 delivery attempts a day."})

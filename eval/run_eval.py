@@ -113,7 +113,7 @@ def main() -> None:
     for item in golden:
         res = ask(item["question"], model=a.model, db=db, save_trace=False)
         s = score(item, res, db)
-        rows.append({"id": item["id"], **s, "seconds": res["seconds"],
+        rows.append({"id": item["id"], **s, "blocked": res["blocked"], "seconds": res["seconds"],
                      "model_calls": res["model_calls"],
                      "tokens": res["tokens"]["prompt"] + res["tokens"]["output"],
                      "tools": [c["tool"] for c in res["tool_calls"]], "answer": res["answer"]})
@@ -137,6 +137,7 @@ def main() -> None:
         f"| Expected values in the answer | {rate(answerable, 'answer_ok')} |",
         f"| Refused when it should | {rate(refusals, 'answer_ok')} |",
         f"| Every number grounded in a tool result | {rate(rows, 'grounded')} |",
+        f"| Answers blocked by the number check (shown as 'can't verify') | {sum(r['blocked'] for r in rows)} |",
         f"| Latency, median / slowest | {statistics.median(secs):.1f} s / {secs[-1]:.1f} s |",
         f"| Model calls per question, average | {statistics.mean(r['model_calls'] for r in rows):.1f} |",
         f"| Tokens per question, average | {statistics.mean(r['tokens'] for r in rows):,.0f} |",

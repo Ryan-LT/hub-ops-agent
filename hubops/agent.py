@@ -9,7 +9,7 @@ Guardrails, in order:
      call gets one nudge to check the tools first (the number check cannot catch
      made-up words, only made-up numbers)
   3. number check: every number in the answer must appear in a tool result;
-     a failing answer gets one rewrite, and is flagged if it still fails
+     a failing answer gets one rewrite, and is blocked if it still fails
 
 Every question leaves a trace (one JSON line in traces/): each model call with
 its latency and token counts, each tool call with its arguments, result, SQL
@@ -183,11 +183,17 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         retry_check = number_check(retry, question, [c["result"] for c in calls] + earlier)
         if len(retry_check["ungrounded"]) < len(check["ungrounded"]):
             answer, check, rewritten = retry, retry_check, True
+    draft, blocked = answer, not check["ok"]
+    if blocked:  # fail closed: a number nobody can trace never reaches the user
+        answer = ("I can't give a verified answer to this: my draft had numbers I could not find in the data ("
+                  + ", ".join(check["ungrounded"]) + "). Please rephrase, or ask about failed deliveries, "
+                  "tomorrow's staffing, new-shipper attrition or the handbook.")
+        log.warning("%s answer blocked by the number check", trace_id)
     model_steps = [s for s in steps if s["type"] != "tool"]
     res = {"trace_id": trace_id, "time": dt.datetime.now().isoformat(timespec="seconds"), "model": model,
            "prompt_version": prompt_version(), "data_today": tools.TODAY.isoformat(), "question": question,
            "history_turns": len(history),
-           "answer": answer,
+           "answer": answer, "blocked": blocked, "draft": draft if blocked else None,
            "tool_calls": calls, "number_check": check, "rewritten": rewritten,
            "model_calls": len(model_steps), "seconds": round(time.time() - started, 1),
            "tokens": {"prompt": sum(s["prompt_tokens"] or 0 for s in model_steps),
