@@ -272,7 +272,11 @@ TOOL_SCHEMAS = [
     _tool("failed_deliveries",
           "Failed-delivery rate, counts, change vs the previous period, breakdown by hub, and top failure reasons "
           "for a period. Duplicates are already removed.",
-          {"period": {"type": "string", "enum": PERIODS, "description": "Which period; default last_week."},
+          {"period": {"type": "string", "enum": PERIODS,
+                      "description": "last_week: the most recent full Monday-Sunday week ('tuần trước'). "
+                                     "week_before_last: the full week before that ('tuần trước nữa'). "
+                                     "this_week: Monday to today. last_4_weeks: the last 4 full weeks. "
+                                     "custom: any range, with start_date and end_date."},
            "hub": HUB_ARG,
            "start_date": {"type": "string", "description": "YYYY-MM-DD, only with period 'custom'"},
            "end_date": {"type": "string", "description": "YYYY-MM-DD, only with period 'custom'"}}),
