@@ -30,7 +30,7 @@ from hubops import tools  # noqa: E402
 from hubops.agent import MODEL, ask, prompt_version, readings, NUMBER  # noqa: E402
 from hubops.clean import connect, fold  # noqa: E402
 
-REFUSAL = ["can't", "can not", "unable", "not available", "no data", "don't have", "do not have",
+REFUSAL = ["can't answer that from the data", "cannot", "not specified", "not included", "not cover", "can't", "can not", "unable", "not available", "no data", "don't have", "do not have",
            "not have", "no forecast", "not estimated", "not possible", "not yet", "have not", "haven't",
            "not reached", "no information", "not in the data", "isn't available", "is not available",
            "khong the", "khong co", "chua co", "chua du"]
