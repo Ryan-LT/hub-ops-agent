@@ -1,8 +1,8 @@
-"""The cleaning must recover the truth the generator wrote in data/answer_key.json.
+"""The cleaning and the tools must recover the truth the generator wrote in data/answer_key.json.
 
 The answer key is computed in data/generate.py with plain Python, from the true
-events before they were damaged; the cleaning must find exactly the damage the
-generator injected, no more and no less.
+events before they were damaged; the tools compute the same numbers with SQL
+from the damaged exports. Two independent paths, one answer.
 """
 import json
 import sys
@@ -15,13 +15,13 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "data"))
 
 import generate  # noqa: E402
-from hubops import clean  # noqa: E402
+from hubops import clean, tools  # noqa: E402
 
 KEY = json.loads((ROOT / "data" / "answer_key.json").read_text(encoding="utf-8"))
 NAME = clean.HUB_NAMES
 
 
-class Cleaning(unittest.TestCase):
+class DataAndTools(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
@@ -33,6 +33,11 @@ class Cleaning(unittest.TestCase):
     def tearDownClass(cls):
         cls.db.close()
         cls.tmp.cleanup()
+
+    def run_tool(self, name, **args):
+        result, _ = tools.run_tool(name, args, self.db)
+        self.assertNotIn("error", result)
+        return result
 
     # ---- cleaning ---------------------------------------------------------
     def test_every_injected_duplicate_is_flagged_and_nothing_else(self):
@@ -61,6 +66,63 @@ class Cleaning(unittest.TestCase):
             for s in spellings:
                 self.assertEqual(clean.hub_id(s), hub, s)
         self.assertIsNone(clean.hub_id("Hanoi"))
+
+    # ---- tools vs the answer key -------------------------------------------
+    def test_failed_deliveries_last_week(self):
+        r, k = self.run_tool("failed_deliveries", period="last_week"), KEY["failed_deliveries"]["last_week"]
+        self.assertEqual((r["attempts"], r["failed"], r["failed_rate_pct"]), (k["attempts"], k["failed"], k["rate_pct"]))
+        prev = KEY["failed_deliveries"]["week_before"]
+        for h in r["by_hub"]:
+            hub = next(i for i, n in NAME.items() if n == h["hub"])
+            self.assertEqual(h["failed_rate_pct"], k["by_hub"][hub]["rate_pct"])
+        true_top = [clean.REASON_LABELS[c] for c in k["reasons"] if c not in ("not_recorded", "unclassified")][:3]
+        self.assertEqual([t["reason"] for t in r["top_reasons"][:3]], true_top)
+        self.assertEqual(r["previous_period"]["failed_rate_pct"], prev["rate_pct"])
+        self.assertEqual(r["change_pct_points"], round(k["rate_pct"] - prev["rate_pct"], 1))
+
+    def test_failed_deliveries_has_no_data_for_this_week(self):
+        r = self.run_tool("failed_deliveries", period="this_week")
+        self.assertNotIn("failed_rate_pct", r)
+        self.assertIn("No delivery scans", r["note"])
+
+    def test_staffing_tomorrow(self):
+        r = self.run_tool("staffing_gap", date="tomorrow")
+        truth = KEY["staffing"]["2026-12-22"]
+        for h in r["hubs"]:
+            k = truth[next(i for i, n in NAME.items() if n == h["hub"])]
+            self.assertEqual(h["confirmed_shippers"], k["confirmed_fte"], h["hub"])
+            self.assertEqual(h["unconfirmed_on_roster"], k["unconfirmed"], h["hub"])
+            if k["forecast"] is None:
+                self.assertTrue(h["status"].startswith("unknown"))
+                self.assertNotIn("required_shippers", h)  # never imputed
+            else:
+                self.assertEqual((h["required_shippers"], h["target_with_buffer"], h["status"]),
+                                 (k["required"], k["target"], k["status"]))
+        self.assertEqual(r["short_hubs"], ["Thu Duc"])
+        self.assertEqual(r["no_forecast_hubs"], ["Binh Thanh"])
+
+    def test_early_attrition_cohorts(self):
+        r, k = self.run_tool("early_attrition"), KEY["attrition"]
+        got = {c["month"]: {"hired": c["hired"], "left_within_30d": c["left_within_30d"]} for c in r["cohorts"]}
+        self.assertEqual(got, k["cohorts"])
+        incomplete = [c for c in r["cohorts"] if not c["complete"]]
+        self.assertEqual([c["month"] for c in incomplete], ["2026-11"])
+        self.assertEqual(r["trend"], "rising")
+
+    def test_handbook_matches_the_constants_in_code(self):
+        text = tools.handbook_sections()
+        self.assertIn(f"{tools.PARCELS_PER_SHIPPER} delivery attempts a day", text["staffing"])
+        self.assertIn(f"{int(tools.BUFFER * 100)}% buffer", text["staffing"])
+        self.assertIn(f"at or below {int(tools.FAILED_TARGET_PCT)}%", text["failed_deliveries"])
+        self.assertEqual((generate.PARCELS_PER_SHIPPER, generate.BUFFER), (tools.PARCELS_PER_SHIPPER, tools.BUFFER))
+
+    # ---- bad arguments come back as errors the model can read ---------------
+    def test_bad_arguments_return_errors(self):
+        for name, args in [("staffing_gap", {"hub": "Hanoi"}), ("failed_deliveries", {"period": "last_year"}),
+                           ("staffing_gap", {"date": "next week"}), ("read_handbook", {"section": "salary"}),
+                           ("failed_deliveries", {"city": "HCMC"}), ("drop_table", {})]:
+            result, _ = tools.run_tool(name, args, self.db)
+            self.assertIn("error", result, (name, args))
 
 
 if __name__ == "__main__":
