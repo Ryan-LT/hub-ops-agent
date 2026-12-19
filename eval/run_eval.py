@@ -102,14 +102,15 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--model", default=MODEL)
     p.add_argument("--only", help="comma-separated item ids")
+    p.add_argument("--set", default="golden", help="golden (used while building) or holdout (never tuned on)")
     a = p.parse_args()
-    golden = [json.loads(line) for line in (HERE / "golden.jsonl").read_text(encoding="utf-8").splitlines() if line]
+    golden = [json.loads(line) for line in (HERE / f"{a.set}.jsonl").read_text(encoding="utf-8").splitlines() if line]
     if a.only:
         golden = [g for g in golden if g["id"] in a.only.split(",")]
     db, rows = connect(), []
     out_dir = HERE / "results"
     out_dir.mkdir(exist_ok=True)
-    slug = a.model.replace(":", "-").replace("/", "-")
+    slug = a.model.replace(":", "-").replace("/", "-") + ("" if a.set == "golden" else f"-{a.set}")
     for item in golden:
         res = ask(item["question"], model=a.model, db=db, save_trace=False)
         s = score(item, res, db)
@@ -127,8 +128,8 @@ def main() -> None:
     answerable = [r for r in rows if not any(g["id"] == r["id"] and g.get("refuse") for g in golden)]
     refusals = [r for r in rows if r not in answerable]
     summary = [
-        f"# Eval: {a.model}", "",
-        f"Golden set: {len(rows)} questions ({len(answerable)} answerable, {len(refusals)} where the right answer "
+        f"# Eval: {a.model} on the {a.set} set", "",
+        f"{a.set.capitalize()} set: {len(rows)} questions ({len(answerable)} answerable, {len(refusals)} where the right answer "
         f"is to refuse). Prompt version `{prompt_version()}`, data date {tools.TODAY}.", "",
         "| Metric | Result |", "|---|---|",
         f"| **Passed (all checks below)** | **{rate(rows, 'pass')}** |",

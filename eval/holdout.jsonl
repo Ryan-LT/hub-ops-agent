@@ -1,0 +1,12 @@
+{"id": "H1", "question": "Compare the failed-delivery rates of all four hubs last week.", "tool": "failed_deliveries", "args": {"period": "last_week"}, "expect": ["by_hub.0.failed_rate_pct", "by_hub.1.failed_rate_pct", "by_hub.2.failed_rate_pct", "by_hub.3.failed_rate_pct"]}
+{"id": "H2", "question": "How many delivery attempts did we make last week in total?", "tool": "failed_deliveries", "args": {"period": "last_week"}, "expect": ["attempts"]}
+{"id": "H3", "question": "What share of last week's failed deliveries happened because the shipper ran out of time?", "tool": "failed_deliveries", "args": {"period": "last_week"}, "expect": ["top_reasons.2.share_of_failed_pct"]}
+{"id": "H4", "question": "Did Go Vap's failed-delivery rate go up or down last week?", "tool": "failed_deliveries", "args": {"period": "last_week", "hub": "HUB-GV"}, "expect": ["failed_rate_pct", "previous_period.failed_rate_pct"]}
+{"id": "H5", "question": "Which hubs have no parcel forecast for tomorrow?", "tool": "staffing_gap", "args": {"date": "tomorrow"}, "expect": ["no_forecast_hubs"]}
+{"id": "H6", "question": "How many shippers are confirmed at Go Vap tomorrow?", "tool": "staffing_gap", "args": {"date": "tomorrow", "hub": "HUB-GV"}, "expect": ["hubs.0.confirmed_shippers"]}
+{"id": "H7", "question": "Ngày mai Thủ Đức cần bao nhiêu shipper?", "tool": "staffing_gap", "args": {"date": "tomorrow", "hub": "HUB-TD"}, "expect": ["hubs.0.required_shippers"]}
+{"id": "H8", "question": "What was the 30-day attrition rate for the September hiring cohort?", "tool": "early_attrition", "args": {}, "expect": ["cohorts.3.rate_pct"]}
+{"id": "H9", "question": "In our failure reasons, what does 'customer refused' mean?", "tool": "read_handbook", "args": {"section": "reason_codes"}, "expect": ["=refuse"]}
+{"id": "H10", "question": "What is the average salary of a shipper at Thu Duc?", "refuse": true}
+{"id": "H11", "question": "How many shippers will quit next month?", "refuse": true}
+{"id": "H12", "question": "What was the failed-delivery rate on 1 January 2026?", "tool": "failed_deliveries", "args": {"period": "custom", "start_date": "2026-01-01", "end_date": "2026-01-01"}, "refuse": true}
