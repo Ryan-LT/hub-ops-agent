@@ -1,0 +1,152 @@
+"""The agent loop: the model picks tools, code runs them, the model writes the answer.
+
+No framework on purpose: the whole loop is on one screen, so every step can be
+shown, tested and swapped (the model client is one function).
+
+Guardrails, in order:
+  1. tools are fixed, read-only queries; bad arguments come back as an error the model can fix
+  2. at most MAX_STEPS model calls per question
+  3. number check: every number in the answer must appear in a tool result;
+     a failing answer gets one rewrite, and is flagged if it still fails
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import time
+import urllib.request
+from typing import Callable
+
+from . import tools
+from .clean import connect
+
+MODEL = os.environ.get("HUBOPS_MODEL", "qwen3:8b")
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
+MAX_STEPS = 6
+
+SYSTEM = """You are Hub Ops Assistant for the operations team of a last-mile delivery company in Ho Chi Minh City.
+Today is {today} ({weekday}). Hubs: District 7, Thu Duc, Binh Thanh, Go Vap.
+
+Rules:
+1. For any question about deliveries, staffing, shippers or company rules, call a tool first. Never answer from memory.
+2. Use only numbers that appear in the tool results, exactly as written there. Never calculate, estimate or round.
+3. If the tools cannot answer (no data for that period, a missing forecast, or a question outside these tools),
+   say so plainly and say why in one sentence. Do not guess. Answer the parts you can, if any.
+4. Mention a data note from a tool when it changes the answer, such as a hub with no forecast.
+5. Answer in the language of the question. Lead with the answer in one sentence, then at most 4 short bullets."""
+
+NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def chat_ollama(messages: list, tool_schemas: list, model: str) -> dict:
+    """One model call; returns Ollama's response ({"message": ..., token counts}).
+    Swap this function to use vLLM or any OpenAI-compatible server instead."""
+    body = {"model": model, "messages": messages, "tools": tool_schemas, "stream": False, "think": False,
+            "options": {"temperature": 0}}
+    req = urllib.request.Request(f"{OLLAMA_URL}/api/chat", json.dumps(body).encode(),
+                                 {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=900) as r:
+        return json.load(r)
+
+
+def system_prompt() -> str:
+    return SYSTEM.format(today=tools.TODAY.isoformat(), weekday=tools.TODAY.strftime("%A"))
+
+
+def prompt_version() -> str:
+    """Changes whenever the system prompt or a tool schema changes; printed with every eval run."""
+    blob = SYSTEM + json.dumps(tools.TOOL_SCHEMAS, sort_keys=True)
+    return hashlib.sha256(blob.encode()).hexdigest()[:8]
+
+
+# ---- number check -----------------------------------------------------------
+def readings(token: str) -> set:
+    """Ways a number may be written: '1,234' / '1.234' (thousands) or '12.3' / '12,3' (decimal)."""
+    out = set()
+    if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", token):
+        out.add(float(re.sub(r"[.,]", "", token)))
+    if token.count(",") + token.count(".") <= 1:
+        out.add(float(token.replace(",", ".")))
+    return out
+
+
+def allowed_numbers(obj) -> set:
+    if isinstance(obj, bool):
+        return set()
+    if isinstance(obj, (int, float)):
+        return {float(obj)}
+    if isinstance(obj, str):
+        return set().union(*(readings(t) for t in NUMBER.findall(obj))) if NUMBER.search(obj) else set()
+    items = obj.values() if isinstance(obj, dict) else obj if isinstance(obj, list) else []
+    return set().union(set(), *(allowed_numbers(v) for v in items))
+
+
+def number_check(answer: str, question: str, results: list) -> dict:
+    allowed = allowed_numbers(results) | allowed_numbers(question)
+    tokens = NUMBER.findall(answer)
+    bad = []
+    for tok in tokens:
+        values = readings(tok)
+        if any(v == int(v) and v <= 5 for v in values):
+            continue  # shortcut: small counts ("top 3", list numbering) are not checked
+        if not any(abs(v - a) < 1e-9 or round(a) == v or round(a, 1) == v for v in values for a in allowed):
+            bad.append(tok)
+    return {"ok": not bad, "checked": len(tokens), "ungrounded": bad}
+
+
+def strip_think(text: str) -> str:
+    return re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
+
+
+# ---- the loop ---------------------------------------------------------------
+def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None) -> dict:
+    """Answer one question."""
+    db = db or connect()
+    started = time.time()
+    messages = [{"role": "system", "content": system_prompt()},
+                {"role": "user", "content": question}]
+    calls, steps, answer = [], [], None
+
+    def call_model(schemas: list, kind: str) -> dict:
+        t0 = time.time()
+        resp = chat(messages, schemas, model)
+        msg = resp["message"]
+        steps.append({"type": kind, "seconds": round(time.time() - t0, 2),
+                      "prompt_tokens": resp.get("prompt_eval_count"), "output_tokens": resp.get("eval_count")})
+        return msg
+
+    for _ in range(MAX_STEPS):
+        msg = call_model(tools.TOOL_SCHEMAS, "model")
+        messages.append({k: msg[k] for k in ("role", "content", "tool_calls") if k in msg})
+        if not msg.get("tool_calls"):
+            answer = strip_think(msg.get("content", ""))
+            break
+        for tc in msg["tool_calls"]:
+            name, args = tc["function"]["name"], tc["function"].get("arguments") or {}
+            if isinstance(args, str):  # some servers send arguments as a JSON string
+                try:
+                    args = json.loads(args or "{}")
+                except json.JSONDecodeError:
+                    args = {"_unparsed": args}
+            result, trace = tools.run_tool(name, args, db)
+            calls.append({"tool": name, "args": args, "result": result, "trace": trace})
+            messages.append({"role": "tool", "tool_name": name, "content": json.dumps(result, ensure_ascii=False)})
+    if answer is None:
+        answer = f"I could not finish this question within {MAX_STEPS} steps."
+
+    check = number_check(answer, question, [c["result"] for c in calls])
+    rewritten = False
+    if not check["ok"]:
+        messages.append({"role": "user", "content": "Check: these numbers in your answer are not in the tool results: "
+                         + ", ".join(check["ungrounded"]) + ". Rewrite the answer using only numbers from the tool results."})
+        retry = strip_think(call_model([], "rewrite").get("content", ""))
+        retry_check = number_check(retry, question, [c["result"] for c in calls])
+        if len(retry_check["ungrounded"]) < len(check["ungrounded"]):
+            answer, check, rewritten = retry, retry_check, True
+    return {"model": model, "prompt_version": prompt_version(), "question": question, "answer": answer,
+            "tool_calls": calls, "number_check": check, "rewritten": rewritten,
+            "model_calls": len(steps), "seconds": round(time.time() - started, 1),
+            "tokens": {"prompt": sum(s["prompt_tokens"] or 0 for s in steps),
+                       "output": sum(s["output_tokens"] or 0 for s in steps)}}

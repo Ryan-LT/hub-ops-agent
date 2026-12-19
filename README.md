@@ -2,9 +2,9 @@
 
 A small AI agent that answers a last-mile delivery company's daily operations questions from messy data, runs on a local open-weight model, and shows where every number comes from.
 
-Everything here is fictional: the company, the people and the data are synthetic.
+Everything here is fictional: the company, the people and the data are synthetic. The one-page brief is in [BRIEF.md](BRIEF.md).
 
-## The questions
+## What it answers
 
 A hub manager's Monday, in English or Vietnamese:
 
@@ -12,12 +12,37 @@ A hub manager's Monday, in English or Vietnamese:
 2. **Do we have enough shippers tomorrow?** Which hubs are short, tight or fine, and by how many.
 3. **Why do we keep running short?** Are new shippers leaving in their first 30 days, and what do our onboarding rules say?
 
-## Plan
+## Run it
 
-- Synthetic exports with the problems real ones have (duplicates, mixed formats, conflicting sources, gaps), plus an answer key to test against.
-- Clean them into SQLite with explicit rules that flag bad rows instead of guessing.
-- A few fixed, tested tools. The model picks the tool; code computes every number.
-- A local open-weight model through Ollama, so no data leaves the machine.
-- A golden set to measure it, written before tuning.
+You need Python 3.9 or newer (standard library only: nothing to `pip install`) and [Ollama](https://ollama.com).
 
-Work in progress.
+```bash
+ollama pull qwen3:8b
+python3 ask.py "Which hubs are short of shippers tomorrow?"
+python3 ask.py --sql "What was our failed-delivery rate last week?"   # show the SQL behind each number
+python3 ask.py --rules                           # the data-cleaning rules
+python3 ask.py                                   # interactive
+```
+
+The database builds itself from `data/raw/` on first run; `python3 -m hubops.clean` rebuilds it and prints the cleaning log. The dataset's "today" is Monday 21 December 2026.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests            # no model needed
+```
+
+The data generator (`data/generate.py`) writes an answer key from the true events before it damages the exports. The tests check that the cleaning and the SQL tools recover the same numbers from the damaged files, and run the agent loop against a scripted fake model.
+
+## Layout
+
+```
+ask.py                command line
+hubops/clean.py       raw exports -> SQLite, cleaning rules, cleaning log
+hubops/tools.py       the 4 tools and the schemas the model sees
+hubops/agent.py       the agent loop and the number check
+data/generate.py      synthetic data generator (fixed seed) and answer key
+data/raw/             the damaged exports the agent reads
+data/docs/            the (fictional) hub operations handbook
+tests/                unit tests
+```

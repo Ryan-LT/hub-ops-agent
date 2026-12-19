@@ -1,0 +1,99 @@
+"""The agent loop and the number check, with a scripted fake model (no Ollama needed)."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from hubops import agent  # noqa: E402
+from hubops.clean import connect  # noqa: E402
+
+
+def scripted(*replies):
+    """A fake model that returns the given replies in order and records what it was sent."""
+    sent = []
+
+    def chat(messages, tool_schemas, model):
+        sent.append({"messages": list(messages), "tools": tool_schemas})
+        reply = replies[min(len(sent), len(replies)) - 1]
+        return {"message": {"role": "assistant", **reply}, "prompt_eval_count": 100, "eval_count": 10}
+
+    chat.sent = sent
+    return chat
+
+
+def call(name, **args):
+    return {"content": "", "tool_calls": [{"function": {"name": name, "arguments": args}}]}
+
+
+class AgentLoop(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.db = connect()
+
+    def ask(self, chat, question="q"):
+        return agent.ask(question, chat=chat, db=self.db)
+
+    def test_tool_then_grounded_answer(self):
+        chat = scripted(call("failed_deliveries", period="last_week"),
+                        {"content": "Last week the failed-delivery rate was 12.3%, up 0.6 points."})
+        res = self.ask(chat)
+        self.assertEqual([c["tool"] for c in res["tool_calls"]], ["failed_deliveries"])
+        self.assertTrue(res["number_check"]["ok"])
+        self.assertEqual(res["model_calls"], 2)
+        tool_msg = chat.sent[1]["messages"][-1]
+        self.assertEqual((tool_msg["role"], tool_msg["tool_name"]), ("tool", "failed_deliveries"))
+        self.assertEqual(res["tokens"], {"prompt": 200, "output": 20})
+
+    def test_invented_number_triggers_one_rewrite(self):
+        chat = scripted(call("failed_deliveries", period="last_week"),
+                        {"content": "The rate was 14.9%."},
+                        {"content": "The rate was 12.3%."})
+        res = self.ask(chat)
+        self.assertTrue(res["rewritten"])
+        self.assertEqual(res["answer"], "The rate was 12.3%.")
+        self.assertEqual(chat.sent[2]["tools"], [])  # the rewrite cannot call tools
+        self.assertIn("14.9", chat.sent[2]["messages"][-1]["content"])
+
+    def test_tool_error_goes_back_to_the_model(self):
+        chat = scripted(call("staffing_gap", hub="Hanoi"), call("staffing_gap", hub="Thu Duc"),
+                        {"content": "Thu Duc is short by 7 shippers."})
+        res = self.ask(chat)
+        self.assertIn("error", res["tool_calls"][0]["result"])
+        self.assertIn("Unknown hub", chat.sent[1]["messages"][-1]["content"])
+        self.assertTrue(res["number_check"]["ok"])
+
+    def test_step_limit(self):
+        res = self.ask(scripted(call("early_attrition")))
+        self.assertEqual(res["model_calls"], agent.MAX_STEPS)
+        self.assertIn("could not finish", res["answer"])
+
+    def test_arguments_sent_as_json_string(self):
+        chat = scripted({"content": "", "tool_calls": [{"function": {"name": "read_handbook",
+                                                                       "arguments": '{"section": "staffing"}'}}]},
+                        {"content": "One shipper handles 40 attempts a day."})
+        res = self.ask(chat)
+        self.assertEqual(res["tool_calls"][0]["args"], {"section": "staffing"})
+        self.assertTrue(res["number_check"]["ok"])
+
+
+class NumberCheck(unittest.TestCase):
+    results = [{"attempts": 23781, "failed_rate_pct": 12.3, "period": "last week (2026-12-14 to 2026-12-20)"}]
+
+    def check(self, answer, question="q"):
+        return agent.number_check(answer, question, self.results)
+
+    def test_formats(self):
+        for answer in ["23,781 attempts", "23.781 lượt", "23781", "12.3%", "12,3%", "about 12%",
+                       "from 2026-12-14 to 2026-12-20", "top 3 reasons"]:
+            self.assertTrue(self.check(answer)["ok"], answer)
+
+    def test_invented(self):
+        self.assertEqual(self.check("12.8% of 24,000")["ungrounded"], ["12.8", "24,000"])
+
+    def test_numbers_from_the_question_are_allowed(self):
+        self.assertTrue(self.check("Yes, for 23 December.", question="Is Go Vap ok for 23 December?")["ok"])
+
+
+if __name__ == "__main__":
+    unittest.main()
