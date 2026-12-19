@@ -72,6 +72,17 @@ class AgentLoop(unittest.TestCase):
         self.assertIn("Unknown hub", chat.sent[1]["messages"][-1]["content"])
         self.assertTrue(res["number_check"]["ok"])
 
+    def test_follow_up_sees_the_earlier_turn(self):
+        first = self.ask(scripted(call("staffing_gap", date="tomorrow"), {"content": "Thu Duc is short by 7."}))
+        chat = scripted(call("staffing_gap", date="tomorrow", hub="Go Vap"),
+                        {"content": "Go Vap is tight: 24.5 confirmed, Thu Duc was short by 7."})
+        res = agent.ask("And Go Vap?", chat=chat, db=self.db, save_trace=False, history=[first])
+        sent = chat.sent[0]["messages"]
+        self.assertEqual([m["role"] for m in sent], ["system", "user", "assistant", "user"])
+        self.assertEqual(sent[2]["content"], "Thu Duc is short by 7.")
+        self.assertTrue(res["number_check"]["ok"])
+        self.assertEqual(res["history_turns"], 1)
+
     def test_step_limit(self):
         res = self.ask(scripted(call("early_attrition")))
         self.assertEqual(res["model_calls"], agent.MAX_STEPS)

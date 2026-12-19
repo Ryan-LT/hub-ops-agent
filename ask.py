@@ -92,12 +92,15 @@ def main() -> None:
     if a.question:
         show(ask(" ".join(a.question), model=a.model), a.sql)
         return
-    print(f"Hub Ops Assistant ({a.model}). Ask a question, or press Enter to quit.")
+    print(f"Hub Ops Assistant ({a.model}). Ask a question, or press Enter to quit. Follow-ups are understood.")
+    history = []
     while True:
         q = input("\n> ").strip()
         if not q:
             break
-        show(ask(q, model=a.model), a.sql)
+        res = ask(q, model=a.model, history=history[-3:])  # the last 3 turns are enough context
+        show(res, a.sql)
+        history.append(res)
 
 
 if __name__ == "__main__":

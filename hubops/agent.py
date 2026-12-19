@@ -115,12 +115,17 @@ def strip_think(text: str) -> str:
 
 
 # ---- the loop ---------------------------------------------------------------
-def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None, save_trace: bool = True) -> dict:
-    """Answer one question."""
+def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None, save_trace: bool = True,
+        history: Optional[list] = None) -> dict:
+    """Answer one question. `history` is earlier results of this conversation, for follow-ups ("and Go Vap?")."""
     db = db or connect()
     trace_id, started = uuid.uuid4().hex[:12], time.time()
-    messages = [{"role": "system", "content": system_prompt()},
-                {"role": "user", "content": question}]
+    history = history or []
+    messages = [{"role": "system", "content": system_prompt()}]
+    for turn in history:  # earlier turns: question and final answer only, to keep the context small
+        messages += [{"role": "user", "content": turn["question"]}, {"role": "assistant", "content": turn["answer"]}]
+    messages.append({"role": "user", "content": question})
+    earlier = [c["result"] for turn in history for c in turn["tool_calls"]]  # numbers a follow-up may reuse
     calls, steps, answer, nudged = [], [], None, False
     log.info("%s question=%r model=%s prompt=%s", trace_id, question, model, prompt_version())
 
@@ -168,19 +173,20 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         answer = f"I could not finish this question within {MAX_STEPS} steps."
         log.warning("%s hit the step limit", trace_id)
 
-    check = number_check(answer, question, [c["result"] for c in calls])
+    check = number_check(answer, question, [c["result"] for c in calls] + earlier)
     rewritten = False
     if not check["ok"]:
         log.warning("%s number check failed: %s", trace_id, check["ungrounded"])
         messages.append({"role": "user", "content": "Check: these numbers in your answer are not in the tool results: "
                          + ", ".join(check["ungrounded"]) + ". Rewrite the answer using only numbers from the tool results."})
         retry = strip_think(call_model([], "rewrite").get("content", ""))
-        retry_check = number_check(retry, question, [c["result"] for c in calls])
+        retry_check = number_check(retry, question, [c["result"] for c in calls] + earlier)
         if len(retry_check["ungrounded"]) < len(check["ungrounded"]):
             answer, check, rewritten = retry, retry_check, True
     model_steps = [s for s in steps if s["type"] != "tool"]
     res = {"trace_id": trace_id, "time": dt.datetime.now().isoformat(timespec="seconds"), "model": model,
            "prompt_version": prompt_version(), "data_today": tools.TODAY.isoformat(), "question": question,
+           "history_turns": len(history),
            "answer": answer,
            "tool_calls": calls, "number_check": check, "rewritten": rewritten,
            "model_calls": len(model_steps), "seconds": round(time.time() - started, 1),
