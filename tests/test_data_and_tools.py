@@ -107,6 +107,7 @@ class DataAndTools(unittest.TestCase):
         self.assertEqual(got, k["cohorts"])
         incomplete = [c for c in r["cohorts"] if not c["complete"]]
         self.assertEqual([c["month"] for c in incomplete], ["2026-11"])
+        self.assertNotIn("rate_pct", incomplete[0])  # cannot be compared by mistake
         self.assertEqual(r["trend"], "rising")
         by_hub = {h["hub"]: (h["hired"], h["left_within_30d"]) for h in r["by_hub_recent"]["hubs"]}
         self.assertEqual(by_hub, {NAME[i]: (v["hired"], v["left_within_30d"])

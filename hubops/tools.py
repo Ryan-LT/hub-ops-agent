@@ -211,9 +211,10 @@ def early_attrition(db: sqlite3.Connection, hub: Optional[str] = None) -> tuple:
     for r in db.execute(AT_COHORTS, params):
         c = {"month": r["cohort"], "hired": r["hired"], "left_within_30d": r["left_30d"],
              "rate_pct": pct(r["left_30d"], r["hired"]), "complete": r["hired"] == all_hires[r["cohort"]]}
-        if not c["complete"]:
+        if not c["complete"]:  # renamed so the model does not compare it with complete cohorts
+            c["rate_so_far_pct"] = c.pop("rate_pct")
             c["note"] = (f"incomplete: only hires up to {until} have had 30 days ({r['hired']} of "
-                         f"{all_hires[r['cohort']]})")
+                         f"{all_hires[r['cohort']]}); do not use for the trend")
         cohorts.append(c)
     done = [c for c in cohorts if c["complete"]]
     change = round(done[-1]["rate_pct"] - done[0]["rate_pct"], 1)
