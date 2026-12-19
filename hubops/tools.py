@@ -286,8 +286,8 @@ TOOL_SCHEMAS = [
            "start_date": {"type": "string", "description": "YYYY-MM-DD, only with period 'custom'"},
            "end_date": {"type": "string", "description": "YYYY-MM-DD, only with period 'custom'"}}),
     _tool("staffing_gap",
-          "For a day, per hub: shippers needed (handbook standard), shippers confirmed on the roster, and whether "
-          "the hub is short, tight or ok.",
+          "For a day, per hub: the parcel forecast, shippers needed (handbook standard), shippers confirmed on the "
+          "roster, and whether the hub is short, tight or ok. Says which hubs have no forecast.",
           {"date": {"type": "string", "description": "'today', 'tomorrow', 'day_after_tomorrow' or YYYY-MM-DD"},
            "hub": HUB_ARG}),
     _tool("early_attrition",
