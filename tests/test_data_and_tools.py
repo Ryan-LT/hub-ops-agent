@@ -63,7 +63,7 @@ class DataAndTools(unittest.TestCase):
 
     def test_every_hub_spelling_is_recognised(self):
         for hub, (_, spellings) in generate.HUBS.items():
-            for s in spellings:
+            for s in spellings + [f"{NAME[hub]} ({hub})"]:
                 self.assertEqual(clean.hub_id(s), hub, s)
         self.assertIsNone(clean.hub_id("Hanoi"))
 

@@ -87,9 +87,16 @@ def fold(text: str) -> str:
 
 
 def hub_id(text: str) -> Optional[str]:
-    """'Q7', 'hub q7', 'Quận 7' -> 'HUB-Q7'; None if not recognised."""
+    """'Q7', 'hub q7', 'Quận 7', 'Binh Thanh (HUB-BT)' -> hub ID; None if no hub is recognisable."""
     key = re.sub(r"[^a-z0-9]", "", fold(text))
-    return HUB_ALIASES.get(key[3:] if key.startswith("hub") else key)
+    exact = HUB_ALIASES.get(key[3:] if key.startswith("hub") else key)
+    if exact:
+        return exact
+    m = re.search(r"hub(q7|td|bt|gv)", key)
+    if m:
+        return HUB_ALIASES[m.group(1)]
+    named = [hub for alias, hub in HUB_ALIASES.items() if len(alias) > 3 and alias in key]
+    return named[0] if len(set(named)) == 1 else None
 
 
 def shipper_id(text: str) -> Optional[str]:
