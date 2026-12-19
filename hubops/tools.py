@@ -14,11 +14,13 @@ import re
 import sqlite3
 from typing import Optional
 
-from .clean import HUB_NAMES, REASON_LABELS, hub_id
+from .clean import HUB_NAMES, REASON_LABELS, ROOT, hub_id
 
 TODAY = dt.date.fromisoformat(os.environ.get("HUBOPS_TODAY", "2026-12-21"))  # the dataset's "today"
+HANDBOOK = ROOT / "data" / "docs" / "hub_ops_handbook.md"
 PARCELS_PER_SHIPPER, BUFFER = 40, 0.10  # handbook: staffing
 FAILED_TARGET_PCT = 10.0  # handbook: failed_deliveries
+COHORTS_FROM = "2026-06-01"
 PERIODS = ["last_week", "week_before_last", "this_week", "yesterday", "last_4_weeks", "custom"]
 
 
@@ -187,6 +189,74 @@ def staffing_gap(db: sqlite3.Connection, date: str = "tomorrow", hub: Optional[s
     return result, trace
 
 
+# ---- early attrition --------------------------------------------------------
+LEFT_30D = "end_date IS NOT NULL AND julianday(end_date) - julianday(start_date) < 30"
+AT_COHORTS = f"""SELECT substr(start_date, 1, 7) AS cohort, COUNT(*) AS hired, SUM({LEFT_30D}) AS left_30d
+FROM shippers WHERE start_date BETWEEN :since AND :measurable_until AND (:hub IS NULL OR home_hub = :hub)
+GROUP BY cohort ORDER BY cohort"""
+AT_ALL_HIRES = """SELECT substr(start_date, 1, 7) AS cohort, COUNT(*) AS n FROM shippers
+WHERE start_date >= :since AND (:hub IS NULL OR home_hub = :hub) GROUP BY cohort"""
+AT_BY_HUB = f"""SELECT home_hub, COUNT(*) AS hired, SUM({LEFT_30D}) AS left_30d
+FROM shippers WHERE start_date BETWEEN :recent_from AND :measurable_until GROUP BY home_hub"""
+AT_NO_START = "SELECT COUNT(*) FROM shippers WHERE start_date IS NULL"
+
+
+def early_attrition(db: sqlite3.Connection, hub: Optional[str] = None) -> tuple:
+    hid = resolve_hub(hub)
+    until = TODAY - dt.timedelta(30)
+    params = {"since": COHORTS_FROM, "measurable_until": until.isoformat(), "hub": hid}
+    trace = {"sql": [AT_COHORTS, AT_ALL_HIRES, AT_BY_HUB, AT_NO_START], "params": params, "rules": ["M3"]}
+    all_hires = {r["cohort"]: r["n"] for r in db.execute(AT_ALL_HIRES, params)}
+    cohorts = []
+    for r in db.execute(AT_COHORTS, params):
+        c = {"month": r["cohort"], "hired": r["hired"], "left_within_30d": r["left_30d"],
+             "rate_pct": pct(r["left_30d"], r["hired"]), "complete": r["hired"] == all_hires[r["cohort"]]}
+        if not c["complete"]:
+            c["note"] = (f"incomplete: only hires up to {until} have had 30 days ({r['hired']} of "
+                         f"{all_hires[r['cohort']]})")
+        cohorts.append(c)
+    done = [c for c in cohorts if c["complete"]]
+    change = round(done[-1]["rate_pct"] - done[0]["rate_pct"], 1)
+    recent_from = until - dt.timedelta(90)  # about the last 3 months of measurable hires
+    params["recent_from"] = recent_from.isoformat()
+    by_hub = sorted(({"hub": HUB_NAMES[r["home_hub"]], "hired": r["hired"], "left_within_30d": r["left_30d"],
+                      "rate_pct": pct(r["left_30d"], r["hired"])} for r in db.execute(AT_BY_HUB, params)),
+                    key=lambda h: -h["rate_pct"])
+    waiting = sum(n for m, n in all_hires.items()) - sum(c["hired"] for c in cohorts)
+    result = {
+        "definition": "share of new shippers who left within 30 days of their start date, by hiring month",
+        "hub": HUB_NAMES[hid] if hid else "all hubs", "cohorts": cohorts,
+        "trend": "rising" if change >= 5 else "falling" if change <= -5 else "flat",
+        "trend_basis": f"{done[0]['month']} cohort {done[0]['rate_pct']}% vs {done[-1]['month']} cohort "
+                       f"{done[-1]['rate_pct']}% (complete cohorts only)",
+        "change_pct_points": change,
+        "by_hub_recent": {"hires": f"{recent_from} to {until}", "hubs": by_hub, "highest": by_hub[0]["hub"]},
+        "not_measurable_yet": f"{waiting} shippers hired after {until} have not reached 30 days yet",
+        "data_notes": [f"{db.execute(AT_NO_START).fetchone()[0]} shippers have no start date in HR and are left out (rule M3)"],
+    }
+    trace["rows"] = sum(c["hired"] for c in cohorts)
+    return result, trace
+
+
+# ---- handbook ---------------------------------------------------------------
+def handbook_sections() -> dict:
+    sections, name = {}, None
+    for line in HANDBOOK.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            name = line[3:].strip()
+            sections[name] = []
+        elif name:
+            sections[name].append(line)
+    return {k: "\n".join(v).strip() for k, v in sections.items()}
+
+
+def read_handbook(db: sqlite3.Connection, section: str) -> tuple:
+    sections = handbook_sections()
+    if section not in sections:
+        raise ToolError(f"Unknown section {section!r}. Sections: {', '.join(sections)}")
+    return {"section": section, "text": sections[section]}, {"source": f"data/docs/{HANDBOOK.name} § {section}"}
+
+
 # ---- schemas the model sees -------------------------------------------------
 HUB_ARG = {"type": "string", "description": "Hub name or ID; leave out for all hubs. Hubs: District 7 (HUB-Q7), "
                                             "Thu Duc (HUB-TD), Binh Thanh (HUB-BT), Go Vap (HUB-GV)."}
@@ -210,8 +280,14 @@ TOOL_SCHEMAS = [
           "the hub is short, tight or ok.",
           {"date": {"type": "string", "description": "'today', 'tomorrow', 'day_after_tomorrow' or YYYY-MM-DD"},
            "hub": HUB_ARG}),
+    _tool("early_attrition",
+          "Early attrition of new shippers: share who left within 30 days of starting, by hiring month, with the "
+          "trend and a recent breakdown by hub.", {"hub": HUB_ARG}),
+    _tool("read_handbook", "Read a section of the hub operations handbook.",
+          {"section": {"type": "string", "enum": list(handbook_sections())}}, ["section"]),
 ]
-TOOLS = {"failed_deliveries": failed_deliveries, "staffing_gap": staffing_gap}
+TOOLS = {"failed_deliveries": failed_deliveries, "staffing_gap": staffing_gap,
+         "early_attrition": early_attrition, "read_handbook": read_handbook}
 
 
 def run_tool(name: str, args: dict, db: sqlite3.Connection) -> tuple:
