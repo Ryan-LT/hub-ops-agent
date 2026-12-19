@@ -10,23 +10,34 @@ Guardrails, in order:
      made-up words, only made-up numbers)
   3. number check: every number in the answer must appear in a tool result;
      a failing answer gets one rewrite, and is flagged if it still fails
+
+Every question leaves a trace (one JSON line in traces/): each model call with
+its latency and token counts, each tool call with its arguments, result, SQL
+and cleaning rules, the number check, and the prompt version.
 """
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
+import logging
 import os
 import re
 import time
 import urllib.request
-from typing import Callable
+import uuid
+from pathlib import Path
+from typing import Callable, Optional
 
 from . import tools
-from .clean import connect
+from .clean import ROOT, connect
 
 MODEL = os.environ.get("HUBOPS_MODEL", "qwen3:8b")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
+TRACE_DIR = Path(os.environ.get("HUBOPS_TRACE_DIR", ROOT / "traces"))
 MAX_STEPS = 6
+log = logging.getLogger("hubops")
+log.addHandler(logging.NullHandler())  # the app (ask.py) decides where logs go
 
 SYSTEM = """You are Hub Ops Assistant for the operations team of a last-mile delivery company in Ho Chi Minh City.
 Today is {today} ({weekday}). Hubs: District 7, Thu Duc, Binh Thanh, Go Vap.
@@ -59,7 +70,7 @@ def system_prompt() -> str:
 
 
 def prompt_version() -> str:
-    """Changes whenever the system prompt or a tool schema changes; printed with every eval run."""
+    """Changes whenever the system prompt or a tool schema changes; stored with every trace and eval run."""
     blob = SYSTEM + json.dumps(tools.TOOL_SCHEMAS, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()[:8]
 
@@ -104,20 +115,26 @@ def strip_think(text: str) -> str:
 
 
 # ---- the loop ---------------------------------------------------------------
-def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None) -> dict:
+def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None, save_trace: bool = True) -> dict:
     """Answer one question."""
     db = db or connect()
-    started = time.time()
+    trace_id, started = uuid.uuid4().hex[:12], time.time()
     messages = [{"role": "system", "content": system_prompt()},
                 {"role": "user", "content": question}]
     calls, steps, answer, nudged = [], [], None, False
+    log.info("%s question=%r model=%s prompt=%s", trace_id, question, model, prompt_version())
 
     def call_model(schemas: list, kind: str) -> dict:
         t0 = time.time()
         resp = chat(messages, schemas, model)
         msg = resp["message"]
-        steps.append({"type": kind, "seconds": round(time.time() - t0, 2),
-                      "prompt_tokens": resp.get("prompt_eval_count"), "output_tokens": resp.get("eval_count")})
+        step = {"type": kind, "seconds": round(time.time() - t0, 2), "prompt_tokens": resp.get("prompt_eval_count"),
+                "output_tokens": resp.get("eval_count"),
+                "tool_calls": [tc["function"] for tc in msg.get("tool_calls") or []] or None,
+                "content": strip_think(msg.get("content", "")) or None}
+        steps.append(step)
+        log.info("%s %s %.2fs tokens=%s/%s tool_calls=%s", trace_id, kind, step["seconds"], step["prompt_tokens"],
+                 step["output_tokens"], [t["name"] for t in step["tool_calls"] or []])
         return msg
 
     for _ in range(MAX_STEPS):
@@ -126,6 +143,7 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         if not msg.get("tool_calls"):
             if not calls and not nudged:  # answered from memory: ask once to check the tools first
                 nudged = True
+                log.info("%s answered without a tool: nudging once", trace_id)
                 messages.append({"role": "user", "content": "You have not called any tool. If one of the tools can "
                                  "answer this, call it now. If none can, give your answer again."})
                 continue
@@ -138,23 +156,50 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
                     args = json.loads(args or "{}")
                 except json.JSONDecodeError:
                     args = {"_unparsed": args}
+            t0 = time.time()
             result, trace = tools.run_tool(name, args, db)
-            calls.append({"tool": name, "args": args, "result": result, "trace": trace})
+            call = {"tool": name, "args": args, "result": result, "trace": trace, "seconds": round(time.time() - t0, 3)}
+            calls.append(call)
+            steps.append({"type": "tool", **call})
+            log.info("%s tool %s(%s) %.3fs%s", trace_id, name, json.dumps(args, ensure_ascii=False), call["seconds"],
+                     f" error={result['error']!r}" if "error" in result else "")
             messages.append({"role": "tool", "tool_name": name, "content": json.dumps(result, ensure_ascii=False)})
     if answer is None:
         answer = f"I could not finish this question within {MAX_STEPS} steps."
+        log.warning("%s hit the step limit", trace_id)
 
     check = number_check(answer, question, [c["result"] for c in calls])
     rewritten = False
     if not check["ok"]:
+        log.warning("%s number check failed: %s", trace_id, check["ungrounded"])
         messages.append({"role": "user", "content": "Check: these numbers in your answer are not in the tool results: "
                          + ", ".join(check["ungrounded"]) + ". Rewrite the answer using only numbers from the tool results."})
         retry = strip_think(call_model([], "rewrite").get("content", ""))
         retry_check = number_check(retry, question, [c["result"] for c in calls])
         if len(retry_check["ungrounded"]) < len(check["ungrounded"]):
             answer, check, rewritten = retry, retry_check, True
-    return {"model": model, "prompt_version": prompt_version(), "question": question, "answer": answer,
-            "tool_calls": calls, "number_check": check, "rewritten": rewritten,
-            "model_calls": len(steps), "seconds": round(time.time() - started, 1),
-            "tokens": {"prompt": sum(s["prompt_tokens"] or 0 for s in steps),
-                       "output": sum(s["output_tokens"] or 0 for s in steps)}}
+    model_steps = [s for s in steps if s["type"] != "tool"]
+    res = {"trace_id": trace_id, "time": dt.datetime.now().isoformat(timespec="seconds"), "model": model,
+           "prompt_version": prompt_version(), "data_today": tools.TODAY.isoformat(), "question": question,
+           "answer": answer,
+           "tool_calls": calls, "number_check": check, "rewritten": rewritten,
+           "model_calls": len(model_steps), "seconds": round(time.time() - started, 1),
+           "tokens": {"prompt": sum(s["prompt_tokens"] or 0 for s in model_steps),
+                      "output": sum(s["output_tokens"] or 0 for s in model_steps)},
+           "steps": steps}
+    log.info("%s done %.1fs number_check=%s", trace_id, res["seconds"], "ok" if check["ok"] else "FAILED")
+    if save_trace:
+        TRACE_DIR.mkdir(parents=True, exist_ok=True)
+        with open(TRACE_DIR / f"{dt.date.today()}.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(res, ensure_ascii=False) + "\n")
+    return res
+
+
+def find_trace(trace_id: str) -> Optional[dict]:
+    """'last' or a trace id."""
+    lines = [line for p in sorted(TRACE_DIR.glob("*.jsonl")) for line in p.read_text(encoding="utf-8").splitlines()]
+    for line in reversed(lines):
+        t = json.loads(line)
+        if trace_id in ("last", t["trace_id"]):
+            return t
+    return None

@@ -2,15 +2,26 @@
 
   python3 ask.py "Which hubs are short of shippers tomorrow?"
   python3 ask.py --sql "What was our failed-delivery rate last week?"
+  python3 ask.py --trace last        # replay the full trace of the last question
   python3 ask.py --rules             # the data-cleaning rules
   python3 ask.py                     # interactive
 """
 import argparse
 import json
+import logging
+import sys
 import textwrap
 
-from hubops.agent import MODEL, ask
-from hubops.clean import RULES
+from hubops.agent import MODEL, ask, find_trace
+from hubops.clean import ROOT, RULES
+
+
+def setup_logging(verbose: bool) -> None:
+    (ROOT / "logs").mkdir(exist_ok=True)
+    handlers = [logging.FileHandler(ROOT / "logs" / "hubops.log", encoding="utf-8")]
+    if verbose:
+        handlers.append(logging.StreamHandler(sys.stderr))
+    logging.basicConfig(level=logging.INFO, handlers=handlers, format="%(asctime)s %(levelname)s %(message)s")
 
 
 def show(res: dict, sql: bool) -> None:
@@ -39,7 +50,25 @@ def show(res: dict, sql: bool) -> None:
     print(f"  number check: {nc['checked']} number(s) in the answer, {verdict}"
           + (" (after one rewrite)" if res["rewritten"] else ""))
     print(f"  {res['model']} · {res['model_calls']} model call(s) · {res['tokens']['prompt']:,} prompt + "
-          f"{res['tokens']['output']:,} output tokens · {res['seconds']} s\n")
+          f"{res['tokens']['output']:,} output tokens · {res['seconds']} s · trace {res['trace_id']}\n")
+
+
+def show_trace(t: dict) -> None:
+    print(f"trace {t['trace_id']}  {t['time']}  model {t['model']}  prompt {t['prompt_version']}  "
+          f"data date {t['data_today']}")
+    print(f"Q: {t['question']}\n")
+    for i, s in enumerate(t["steps"], 1):
+        if s["type"] == "tool":
+            print(f"{i}. tool {s['tool']}({json.dumps(s['args'], ensure_ascii=False)})  {s['seconds']} s")
+            print(textwrap.indent(json.dumps(s["result"], ensure_ascii=False, indent=1), "     "))
+        else:
+            what = ("calls " + ", ".join(f"{c['name']}({json.dumps(c.get('arguments'), ensure_ascii=False)})"
+                                         for c in s["tool_calls"])) if s["tool_calls"] else "answers"
+            print(f"{i}. {s['type']} {what}  {s['seconds']} s, {s['prompt_tokens']} prompt / "
+                  f"{s['output_tokens']} output tokens")
+            if s["content"]:
+                print(textwrap.indent(s["content"], "     "))
+    print(f"\nnumber check: {t['number_check']}  rewritten: {t['rewritten']}  total {t['seconds']} s")
 
 
 def main() -> None:
@@ -47,11 +76,18 @@ def main() -> None:
     p.add_argument("question", nargs="*")
     p.add_argument("--model", default=MODEL)
     p.add_argument("--sql", action="store_true", help="also print the SQL behind each tool call")
+    p.add_argument("--trace", metavar="ID", help="print a saved trace step by step ('last' for the latest)")
     p.add_argument("--rules", action="store_true", help="print the data-cleaning rules and exit")
+    p.add_argument("-v", "--verbose", action="store_true", help="also print the log to stderr")
     a = p.parse_args()
+    setup_logging(a.verbose)
     if a.rules:
         for rule, (src, desc) in RULES.items():
             print(f"{rule:3} {src:13} {desc}")
+        return
+    if a.trace:
+        t = find_trace(a.trace)
+        show_trace(t) if t else print(f"no trace {a.trace!r} in traces/")
         return
     if a.question:
         show(ask(" ".join(a.question), model=a.model), a.sql)

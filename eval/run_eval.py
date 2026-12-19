@@ -111,7 +111,7 @@ def main() -> None:
     out_dir.mkdir(exist_ok=True)
     slug = a.model.replace(":", "-").replace("/", "-")
     for item in golden:
-        res = ask(item["question"], model=a.model, db=db)
+        res = ask(item["question"], model=a.model, db=db, save_trace=False)
         s = score(item, res, db)
         rows.append({"id": item["id"], **s, "seconds": res["seconds"],
                      "model_calls": res["model_calls"],

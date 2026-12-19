@@ -32,7 +32,7 @@ class AgentLoop(unittest.TestCase):
         cls.db = connect()
 
     def ask(self, chat, question="q"):
-        return agent.ask(question, chat=chat, db=self.db)
+        return agent.ask(question, chat=chat, db=self.db, save_trace=False)
 
     def test_tool_then_grounded_answer(self):
         chat = scripted(call("failed_deliveries", period="last_week"),
@@ -43,6 +43,7 @@ class AgentLoop(unittest.TestCase):
         self.assertEqual(res["model_calls"], 2)
         tool_msg = chat.sent[1]["messages"][-1]
         self.assertEqual((tool_msg["role"], tool_msg["tool_name"]), ("tool", "failed_deliveries"))
+        self.assertEqual([s["type"] for s in res["steps"]], ["model", "tool", "model"])
         self.assertEqual(res["tokens"], {"prompt": 200, "output": 20})
 
     def test_invented_number_triggers_one_rewrite(self):
@@ -101,6 +102,16 @@ class NumberCheck(unittest.TestCase):
 
     def test_numbers_from_the_question_are_allowed(self):
         self.assertTrue(self.check("Yes, for 23 December.", question="Is Go Vap ok for 23 December?")["ok"])
+
+
+class Trace(unittest.TestCase):
+    def test_prompt_version_changes_with_the_prompt(self):
+        before = agent.prompt_version()
+        agent.SYSTEM += " "
+        try:
+            self.assertNotEqual(before, agent.prompt_version())
+        finally:
+            agent.SYSTEM = agent.SYSTEM[:-1]
 
 
 if __name__ == "__main__":
