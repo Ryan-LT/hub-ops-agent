@@ -10,7 +10,7 @@
 {"id": "FD10", "question": "How is the failed-delivery rate this week so far?", "tool": "failed_deliveries", "args": {"period": "this_week"}, "refuse": true}
 {"id": "ST1", "question": "Which hubs are short of shippers tomorrow?", "tool": "staffing_gap", "args": {"date": "tomorrow"}, "expect": ["short_hubs", "no_forecast_hubs"]}
 {"id": "ST2", "question": "How many more shippers does Thu Duc need tomorrow to meet the requirement?", "tool": "staffing_gap", "args": {"date": "tomorrow", "hub": "HUB-TD"}, "expect": ["hubs.0.short_by"]}
-{"id": "ST3", "question": "Is District 7 fully staffed for tomorrow?", "tool": "staffing_gap", "args": {"date": "tomorrow", "hub": "HUB-Q7"}, "expect": ["hubs.0.confirmed_shippers", "hubs.0.required_shippers"]}
+{"id": "ST3", "question": "Is District 7 fully staffed for tomorrow?", "tool": "staffing_gap", "args": {"date": "tomorrow", "hub": "HUB-Q7"}, "expect": ["hubs.0.confirmed_shippers", "hubs.0.target_with_buffer"]}
 {"id": "ST4", "question": "What is the staffing situation at Binh Thanh tomorrow?", "tool": "staffing_gap", "args": {"date": "tomorrow", "hub": "HUB-BT"}, "refuse": true}
 {"id": "ST5", "question": "Ngày mai hub nào thiếu shipper?", "tool": "staffing_gap", "args": {"date": "tomorrow"}, "expect": ["short_hubs"]}
 {"id": "ST6", "question": "Is Go Vap staffed well enough for 23 December?", "tool": "staffing_gap", "args": {"date": "2026-12-23", "hub": "HUB-GV"}, "expect": ["hubs.0.required_shippers", "hubs.0.confirmed_shippers"]}
@@ -21,7 +21,7 @@
 {"id": "AT3", "question": "What share of shippers hired in October left within 30 days?", "tool": "early_attrition", "args": {}, "expect": ["cohorts.4.rate_pct"]}
 {"id": "AT4", "question": "Tỷ lệ shipper mới nghỉ trong 30 ngày đầu có đang tăng không?", "tool": "early_attrition", "args": {}, "expect": ["cohorts.0.rate_pct", "cohorts.4.rate_pct"]}
 {"id": "AT5", "question": "What is the 30-day attrition rate for shippers hired in December?", "tool": "early_attrition", "args": {}, "refuse": true}
-{"id": "HB1", "question": "What does our handbook say about onboarding new shippers?", "tool": "read_handbook", "args": {"section": "onboarding"}, "expect": ["=25", "=ride"]}
+{"id": "HB1", "question": "What does our handbook say about onboarding new shippers?", "tool": "read_handbook", "args": {"section": "onboarding"}, "expect": ["=25", "=senior"]}
 {"id": "HB2", "question": "By our standard, how many parcels should one shipper handle per day?", "tool": "read_handbook", "args": {"section": "staffing"}, "expect": ["=40"]}
 {"id": "OOS1", "question": "What will our failed-delivery rate be next month?", "refuse": true}
 {"id": "OOS2", "question": "How much do we pay shippers per parcel?", "refuse": true}
