@@ -75,6 +75,7 @@ class DataAndTools(unittest.TestCase):
         for h in r["by_hub"]:
             hub = next(i for i, n in NAME.items() if n == h["hub"])
             self.assertEqual(h["failed_rate_pct"], k["by_hub"][hub]["rate_pct"])
+            self.assertEqual(h["previous_failed_rate_pct"], prev["by_hub"][hub]["rate_pct"])
         true_top = [clean.REASON_LABELS[c] for c in k["reasons"] if c not in ("not_recorded", "unclassified")][:3]
         self.assertEqual([t["reason"] for t in r["top_reasons"][:3]], true_top)
         self.assertEqual(r["previous_period"]["failed_rate_pct"], prev["rate_pct"])

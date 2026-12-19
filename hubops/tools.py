@@ -111,7 +111,8 @@ def failed_deliveries(db: sqlite3.Connection, period: str = "last_week", hub: Op
                    "target_pct": FAILED_TARGET_PCT})
     days = (end - start).days + 1
     p_start, p_end = start - dt.timedelta(days), start - dt.timedelta(1)
-    _, p_attempts, p_failed = totals(p_start, p_end)
+    p_rows, p_attempts, p_failed = totals(p_start, p_end)
+    prev_by_hub = {r["hub_id"]: pct(r["failed"], r["attempts"]) for r in p_rows}
     if p_attempts:
         result["previous_period"] = {"period": f"{p_start} to {p_end}", "attempts": p_attempts, "failed": p_failed,
                                      "failed_rate_pct": pct(p_failed, p_attempts)}
@@ -120,6 +121,10 @@ def failed_deliveries(db: sqlite3.Connection, period: str = "last_week", hub: Op
         by_hub = sorted(({"hub": HUB_NAMES[r["hub_id"]], "attempts": r["attempts"], "failed": r["failed"],
                           "failed_rate_pct": pct(r["failed"], r["attempts"])} for r in rows),
                         key=lambda h: -h["failed_rate_pct"])
+        for h, r in zip(by_hub, sorted(rows, key=lambda r: -pct(r["failed"], r["attempts"]))):
+            if prev_by_hub.get(r["hub_id"]) is not None:  # so the model never has to subtract
+                h["previous_failed_rate_pct"] = prev_by_hub[r["hub_id"]]
+                h["change_pct_points"] = round(h["failed_rate_pct"] - prev_by_hub[r["hub_id"]], 1)
         result["by_hub"] = by_hub
         result["highest_rate_hub"] = by_hub[0]["hub"]
     reasons = {r["reason_code"]: r["n"] for r in db.execute(FD_REASONS, params)}
