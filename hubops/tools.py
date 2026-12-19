@@ -288,8 +288,14 @@ TOOL_SCHEMAS = [
     _tool("early_attrition",
           "Early attrition of new shippers: share who left within 30 days of starting, by hiring month, with the "
           "trend and a recent breakdown by hub.", {"hub": HUB_ARG}),
-    _tool("read_handbook", "Read a section of the hub operations handbook.",
-          {"section": {"type": "string", "enum": list(handbook_sections())}}, ["section"]),
+    _tool("read_handbook",
+          "Read a section of the hub operations handbook: the company's rules and definitions, such as how many "
+          "parcels one shipper handles a day, what a hub must do when short, the failed-delivery target, what each "
+          "failure reason means, and the onboarding rules for new shippers.",
+          {"section": {"type": "string", "enum": list(handbook_sections()),
+                       "description": "staffing: standard per shipper and buffer; escalation: what to do when short; "
+                                      "failed_deliveries: definition and target; reason_codes: what each reason means; "
+                                      "onboarding: new-shipper rules and early attrition"}}, ["section"]),
 ]
 TOOLS = {"failed_deliveries": failed_deliveries, "staffing_gap": staffing_gap,
          "early_attrition": early_attrition, "read_handbook": read_handbook}
