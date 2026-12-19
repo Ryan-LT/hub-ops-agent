@@ -34,7 +34,7 @@ Rules:
 2. Use only numbers that appear in the tool results, exactly as written there. Never calculate, estimate or round.
 3. If the tools cannot answer (no data for that period, a missing forecast, or a question outside these tools),
    start your answer with "I can't answer that from the data:" and say why in one sentence. Do not guess.
-   Answer the parts you can, if any.
+   Answer the parts you can, if any. Never swap in a different question: past figures are not a forecast.
 4. Mention a data note from a tool when it changes the answer, such as a hub with no forecast.
 5. Answer in the language of the question. Lead with the answer in one sentence, then at most 4 short bullets."""
 

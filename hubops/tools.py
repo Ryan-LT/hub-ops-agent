@@ -270,8 +270,8 @@ def _tool(name: str, description: str, properties: dict, required: Optional[list
 
 TOOL_SCHEMAS = [
     _tool("failed_deliveries",
-          "Failed-delivery rate, counts, change vs the previous period, breakdown by hub, and top failure reasons "
-          "for a period. Duplicates are already removed.",
+          "Past failed-delivery rate, counts, change vs the previous period, breakdown by hub, and top failure "
+          "reasons for a period. Duplicates are already removed. Past data only: it cannot forecast.",
           {"period": {"type": "string", "enum": PERIODS,
                       "description": "last_week: the most recent full Monday-Sunday week ('tuần trước'). "
                                      "week_before_last: the full week before that ('tuần trước nữa'). "
