@@ -5,7 +5,9 @@ shown, tested and swapped (the model client is one function).
 
 Guardrails, in order:
   1. tools are fixed, read-only queries; bad arguments come back as an error the model can fix
-  2. at most MAX_STEPS model calls per question
+  2. at most MAX_STEPS model calls per question; an answer given before any tool
+     call gets one nudge to check the tools first (the number check cannot catch
+     made-up words, only made-up numbers)
   3. number check: every number in the answer must appear in a tool result;
      a failing answer gets one rewrite, and is flagged if it still fails
 """
@@ -108,7 +110,7 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
     started = time.time()
     messages = [{"role": "system", "content": system_prompt()},
                 {"role": "user", "content": question}]
-    calls, steps, answer = [], [], None
+    calls, steps, answer, nudged = [], [], None, False
 
     def call_model(schemas: list, kind: str) -> dict:
         t0 = time.time()
@@ -122,6 +124,11 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         msg = call_model(tools.TOOL_SCHEMAS, "model")
         messages.append({k: msg[k] for k in ("role", "content", "tool_calls") if k in msg})
         if not msg.get("tool_calls"):
+            if not calls and not nudged:  # answered from memory: ask once to check the tools first
+                nudged = True
+                messages.append({"role": "user", "content": "You have not called any tool. If one of the tools can "
+                                 "answer this, call it now. If none can, give your answer again."})
+                continue
             answer = strip_think(msg.get("content", ""))
             break
         for tc in msg["tool_calls"]:

@@ -55,6 +55,14 @@ class AgentLoop(unittest.TestCase):
         self.assertEqual(chat.sent[2]["tools"], [])  # the rewrite cannot call tools
         self.assertIn("14.9", chat.sent[2]["messages"][-1]["content"])
 
+    def test_answer_before_any_tool_gets_one_nudge(self):
+        chat = scripted({"content": "One shipper handles 150 parcels."}, call("read_handbook", section="staffing"),
+                        {"content": "One shipper handles 40 delivery attempts a day."})
+        res = self.ask(chat)
+        self.assertIn("You have not called any tool", chat.sent[1]["messages"][-1]["content"])
+        self.assertEqual([c["tool"] for c in res["tool_calls"]], ["read_handbook"])
+        self.assertTrue(res["number_check"]["ok"])
+
     def test_tool_error_goes_back_to_the_model(self):
         chat = scripted(call("staffing_gap", hub="Hanoi"), call("staffing_gap", hub="Thu Duc"),
                         {"content": "Thu Duc is short by 7 shippers."})
