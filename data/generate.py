@@ -44,9 +44,13 @@ HUBS = {  # id: (name, how people write it in the roster sheet)
 BASE_FAIL = {"HUB-Q7": 0.09, "HUB-TD": 0.11, "HUB-BT": 0.10, "HUB-GV": 0.12}
 # Thu Duc is losing new shippers fast, runs short, and runs out of time on routes.
 TD_FAIL_BUMP = {dt.date(2026, 12, 7): 0.04, dt.date(2026, 12, 14): 0.08}  # by week start
-HIRES_PER_MONTH = (3, 5)  # new shippers per hub per month, Jun..Dec
-EARLY_QUIT = {"HUB-Q7": 0.15, "HUB-TD": 0.25, "HUB-BT": 0.12, "HUB-GV": 0.18}  # chance to leave within 30 days
-EARLY_QUIT_RISE = {"HUB-TD": 0.04}  # added per month: Thu Duc is getting worse
+HIRES_PER_MONTH = 5
+EARLY_LEAVERS = {  # of each month's 5 hires, how many leave within 30 days (Jun..Dec)
+    "HUB-Q7": [1, 0, 1, 1, 0, 1, 1],
+    "HUB-TD": [1, 1, 2, 2, 3, 3, 3],
+    "HUB-BT": [0, 1, 1, 0, 1, 1, 1],
+    "HUB-GV": [1, 1, 0, 1, 1, 1, 1],
+}
 REASON_WEIGHTS = {
     "customer_unreachable": 36, "rescheduled": 22, "wrong_address": 14, "refused": 9,
     "cod_not_ready": 6, "out_of_time": 5, "weather": 1, "not_recorded": 5, "unclassified": 2,
@@ -100,11 +104,11 @@ def make_shippers() -> list:
         for _ in range(6):  # seasoned shippers, hired before the cohorts we analyse
             add(hub, dt.date(2024, 1, 1) + dt.timedelta(rng.randint(0, 500)), None)
         for month in range(6, 13):
-            p_quit = EARLY_QUIT[hub] + EARLY_QUIT_RISE.get(hub, 0.0) * (month - 6)
-            for _ in range(rng.randint(*HIRES_PER_MONTH)):
+            quitters = set(rng.sample(range(HIRES_PER_MONTH), EARLY_LEAVERS[hub][month - 6]))
+            for i in range(HIRES_PER_MONTH):
                 last_day = TODAY.day if month == 12 else 28
                 start = dt.date(2026, month, rng.randint(1, last_day))
-                if rng.random() < p_quit:
+                if i in quitters:
                     end = start + dt.timedelta(rng.randint(3, 29))
                 elif rng.random() < 0.30:
                     end = start + dt.timedelta(rng.randint(35, 150))

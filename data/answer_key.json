@@ -6,178 +6,178 @@
     "measurable_until": "2026-11-21",
     "cohorts": {
       "2026-06": {
-        "hired": 16,
-        "left_within_30d": 8
+        "hired": 19,
+        "left_within_30d": 3
       },
       "2026-07": {
-        "hired": 14,
+        "hired": 20,
         "left_within_30d": 3
       },
       "2026-08": {
-        "hired": 14,
-        "left_within_30d": 1
-      },
-      "2026-09": {
-        "hired": 17,
-        "left_within_30d": 2
-      },
-      "2026-10": {
-        "hired": 17,
+        "hired": 19,
         "left_within_30d": 3
       },
+      "2026-09": {
+        "hired": 19,
+        "left_within_30d": 4
+      },
+      "2026-10": {
+        "hired": 19,
+        "left_within_30d": 5
+      },
       "2026-11": {
-        "hired": 10,
-        "left_within_30d": 0
+        "hired": 14,
+        "left_within_30d": 5
       }
     },
     "by_hub_since_2026_09": {
       "HUB-Q7": {
-        "hired": 11,
-        "left_within_30d": 1
+        "hired": 14,
+        "left_within_30d": 2
       },
       "HUB-TD": {
-        "hired": 12,
-        "left_within_30d": 3
+        "hired": 14,
+        "left_within_30d": 8
       },
       "HUB-BT": {
-        "hired": 11,
-        "left_within_30d": 0
+        "hired": 12,
+        "left_within_30d": 2
       },
       "HUB-GV": {
-        "hired": 10,
-        "left_within_30d": 1
+        "hired": 12,
+        "left_within_30d": 2
       }
     },
     "missing_start_date": 4,
-    "not_yet_measurable": 23
+    "not_yet_measurable": 26
   },
   "failed_deliveries": {
     "last_week": {
       "start": "2026-12-14",
       "end": "2026-12-20",
-      "attempts": 20332,
-      "failed": 2504,
+      "attempts": 23781,
+      "failed": 2924,
       "rate_pct": 12.3,
       "by_hub": {
         "HUB-Q7": {
-          "attempts": 5273,
-          "failed": 488,
-          "rate_pct": 9.3
+          "attempts": 6390,
+          "failed": 591,
+          "rate_pct": 9.2
         },
         "HUB-TD": {
-          "attempts": 4531,
-          "failed": 852,
-          "rate_pct": 18.8
+          "attempts": 4854,
+          "failed": 915,
+          "rate_pct": 18.9
         },
         "HUB-BT": {
-          "attempts": 5715,
-          "failed": 562,
-          "rate_pct": 9.8
+          "attempts": 6354,
+          "failed": 663,
+          "rate_pct": 10.4
         },
         "HUB-GV": {
-          "attempts": 4813,
-          "failed": 602,
-          "rate_pct": 12.5
+          "attempts": 6183,
+          "failed": 755,
+          "rate_pct": 12.2
         }
       },
       "reasons": {
-        "customer_unreachable": 797,
-        "out_of_time": 472,
-        "rescheduled": 440,
-        "wrong_address": 301,
-        "refused": 192,
-        "cod_not_ready": 133,
-        "not_recorded": 110,
-        "unclassified": 41,
-        "weather": 18
+        "customer_unreachable": 935,
+        "rescheduled": 534,
+        "out_of_time": 504,
+        "wrong_address": 346,
+        "refused": 227,
+        "cod_not_ready": 159,
+        "not_recorded": 131,
+        "unclassified": 61,
+        "weather": 27
       }
     },
     "week_before": {
       "start": "2026-12-07",
       "end": "2026-12-13",
-      "attempts": 20178,
-      "failed": 2403,
-      "rate_pct": 11.9,
+      "attempts": 21877,
+      "failed": 2553,
+      "rate_pct": 11.7,
       "by_hub": {
         "HUB-Q7": {
-          "attempts": 5235,
-          "failed": 510,
-          "rate_pct": 9.7
+          "attempts": 6122,
+          "failed": 557,
+          "rate_pct": 9.1
         },
         "HUB-TD": {
-          "attempts": 4530,
-          "failed": 670,
-          "rate_pct": 14.8
+          "attempts": 4486,
+          "failed": 689,
+          "rate_pct": 15.4
         },
         "HUB-BT": {
-          "attempts": 5391,
-          "failed": 549,
-          "rate_pct": 10.2
+          "attempts": 5795,
+          "failed": 623,
+          "rate_pct": 10.8
         },
         "HUB-GV": {
-          "attempts": 5022,
-          "failed": 674,
-          "rate_pct": 13.4
+          "attempts": 5474,
+          "failed": 684,
+          "rate_pct": 12.5
         }
       },
       "reasons": {
-        "customer_unreachable": 823,
-        "rescheduled": 466,
-        "wrong_address": 305,
-        "out_of_time": 273,
-        "refused": 209,
-        "cod_not_ready": 145,
-        "not_recorded": 119,
-        "unclassified": 44,
-        "weather": 19
+        "customer_unreachable": 847,
+        "rescheduled": 510,
+        "wrong_address": 340,
+        "out_of_time": 296,
+        "refused": 210,
+        "cod_not_ready": 160,
+        "not_recorded": 121,
+        "unclassified": 47,
+        "weather": 22
       }
     },
     "last_4_weeks": {
       "start": "2026-11-23",
       "end": "2026-12-20",
-      "attempts": 77872,
-      "failed": 8667,
-      "rate_pct": 11.1,
+      "attempts": 85703,
+      "failed": 9559,
+      "rate_pct": 11.2,
       "by_hub": {
         "HUB-Q7": {
-          "attempts": 20884,
-          "failed": 1899,
-          "rate_pct": 9.1
+          "attempts": 23385,
+          "failed": 2110,
+          "rate_pct": 9.0
         },
         "HUB-TD": {
-          "attempts": 17332,
-          "failed": 2405,
-          "rate_pct": 13.9
+          "attempts": 17563,
+          "failed": 2452,
+          "rate_pct": 14.0
         },
         "HUB-BT": {
-          "attempts": 20206,
-          "failed": 1975,
-          "rate_pct": 9.8
+          "attempts": 22709,
+          "failed": 2309,
+          "rate_pct": 10.2
         },
         "HUB-GV": {
-          "attempts": 19450,
-          "failed": 2388,
-          "rate_pct": 12.3
+          "attempts": 22046,
+          "failed": 2688,
+          "rate_pct": 12.2
         }
       },
       "reasons": {
-        "customer_unreachable": 2970,
-        "rescheduled": 1708,
-        "wrong_address": 1165,
-        "out_of_time": 939,
-        "refused": 755,
-        "cod_not_ready": 490,
-        "not_recorded": 409,
-        "unclassified": 170,
-        "weather": 61
+        "customer_unreachable": 3230,
+        "rescheduled": 1925,
+        "wrong_address": 1270,
+        "out_of_time": 1016,
+        "refused": 831,
+        "cod_not_ready": 565,
+        "not_recorded": 448,
+        "unclassified": 196,
+        "weather": 78
       }
     }
   },
   "scans": {
-    "true_rows": 77872,
-    "duplicates_injected": 1351,
-    "raw_rows": 79223,
-    "old_app_shippers": 27
+    "true_rows": 85703,
+    "duplicates_injected": 1504,
+    "raw_rows": 87207,
+    "old_app_shippers": 32
   },
   "roster_noise": {
     "left_company": 3,
@@ -188,22 +188,6 @@
   "staffing": {
     "2026-12-21": {
       "HUB-Q7": {
-        "forecast": 809,
-        "confirmed_fte": 22.0,
-        "unconfirmed": 0,
-        "required": 21,
-        "target": 24,
-        "status": "tight"
-      },
-      "HUB-TD": {
-        "forecast": 625,
-        "confirmed_fte": 17.0,
-        "unconfirmed": 0,
-        "required": 16,
-        "target": 18,
-        "status": "tight"
-      },
-      "HUB-BT": {
         "forecast": 754,
         "confirmed_fte": 20.5,
         "unconfirmed": 0,
@@ -211,78 +195,94 @@
         "target": 21,
         "status": "tight"
       },
-      "HUB-GV": {
-        "forecast": 736,
-        "confirmed_fte": 20.0,
+      "HUB-TD": {
+        "forecast": 662,
+        "confirmed_fte": 18.0,
         "unconfirmed": 0,
-        "required": 19,
-        "target": 21,
+        "required": 17,
+        "target": 19,
+        "status": "tight"
+      },
+      "HUB-BT": {
+        "forecast": 920,
+        "confirmed_fte": 25.0,
+        "unconfirmed": 0,
+        "required": 23,
+        "target": 26,
+        "status": "tight"
+      },
+      "HUB-GV": {
+        "forecast": 993,
+        "confirmed_fte": 27.0,
+        "unconfirmed": 0,
+        "required": 25,
+        "target": 28,
         "status": "tight"
       }
     },
     "2026-12-22": {
       "HUB-Q7": {
-        "forecast": 608,
-        "confirmed_fte": 19.0,
-        "unconfirmed": 1,
-        "required": 16,
-        "target": 18,
-        "status": "ok"
-      },
-      "HUB-TD": {
-        "forecast": 865,
-        "confirmed_fte": 16.0,
+        "forecast": 848,
+        "confirmed_fte": 26.5,
         "unconfirmed": 1,
         "required": 22,
         "target": 25,
+        "status": "ok"
+      },
+      "HUB-TD": {
+        "forecast": 885,
+        "confirmed_fte": 16.5,
+        "unconfirmed": 1,
+        "required": 23,
+        "target": 26,
         "status": "short"
       },
       "HUB-BT": {
         "forecast": null,
-        "confirmed_fte": 21.5,
+        "confirmed_fte": 22.5,
         "unconfirmed": 0,
         "status": "unknown"
       },
       "HUB-GV": {
-        "forecast": 670,
-        "confirmed_fte": 17.0,
+        "forecast": 950,
+        "confirmed_fte": 24.5,
         "unconfirmed": 1,
-        "required": 17,
-        "target": 19,
+        "required": 24,
+        "target": 27,
         "status": "tight"
       }
     },
     "2026-12-23": {
       "HUB-Q7": {
-        "forecast": 754,
-        "confirmed_fte": 20.5,
+        "forecast": 883,
+        "confirmed_fte": 24.0,
         "unconfirmed": 0,
-        "required": 19,
-        "target": 21,
+        "required": 23,
+        "target": 26,
         "status": "tight"
       },
       "HUB-TD": {
-        "forecast": 736,
-        "confirmed_fte": 20.0,
+        "forecast": 662,
+        "confirmed_fte": 18.0,
         "unconfirmed": 0,
-        "required": 19,
-        "target": 21,
+        "required": 17,
+        "target": 19,
         "status": "tight"
       },
       "HUB-BT": {
-        "forecast": 754,
-        "confirmed_fte": 20.5,
+        "forecast": 846,
+        "confirmed_fte": 23.0,
         "unconfirmed": 0,
-        "required": 19,
-        "target": 21,
+        "required": 22,
+        "target": 25,
         "status": "tight"
       },
       "HUB-GV": {
-        "forecast": 791,
-        "confirmed_fte": 21.5,
+        "forecast": 1012,
+        "confirmed_fte": 27.5,
         "unconfirmed": 0,
-        "required": 20,
-        "target": 22,
+        "required": 26,
+        "target": 29,
         "status": "tight"
       }
     }
