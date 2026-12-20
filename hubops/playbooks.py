@@ -23,7 +23,8 @@ SEVERITY = {3: "act today", 2: "this week", 1: "watch"}
 CHECK = re.compile(r"^([a-z_]+) (>=|<=|==|!=|>|<) ([a-z_]+|-?\d+(?:\.\d+)?)$")
 OPS = {">=": operator.ge, "<=": operator.le, "==": operator.eq, "!=": operator.ne, ">": operator.gt, "<": operator.lt}
 OUT_OF_TIME = "shipper ran out of time"
-NOTE = ("Findings and next steps come from the expert rules in knowledge/rules.json, applied by code. "
+NOTE = ("Findings are listed most urgent first: report every 'act today' finding with its next step, even when "
+        "the question is about something else. They come from the expert rules in knowledge/rules.json, applied by code. "
         "Next steps are recommendations for the hub manager to approve: the agent does not act on them.")
 
 
@@ -51,6 +52,7 @@ def facts(steps: dict, hub: str) -> dict:
          "target_with_buffer": row.get("target_with_buffer"),
          "forecast_missing": int(row["status"].startswith("unknown")) if "status" in row else None,
          "attrition_rate": mine.get("rate_pct"), "attrition_company": round(100 * left / hired, 1) if hired else None}
+    f["above_target_by"] = _diff(f["rate"], f["target"])
     f["time_share_change"] = _diff(f["time_share"], f["time_share_prev"])
     f["attrition_vs_company"] = _diff(f["attrition_rate"], f["attrition_company"])
     return f

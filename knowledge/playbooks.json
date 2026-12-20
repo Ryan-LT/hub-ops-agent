@@ -12,7 +12,7 @@
       {"as": "attr", "task": "Whether the hub's new shippers leave in their first month",
        "tool": "early_attrition", "args": {}}
     ],
-    "rules": ["short_tomorrow", "above_target", "routes_overloaded", "no_forecast", "new_shippers_leaving",
+    "rules": ["understaffed_routes", "short_tomorrow", "above_target", "routes_overloaded", "no_forecast", "new_shippers_leaving",
               "rising", "tight_tomorrow", "reasons_missing"]
   },
   {

@@ -1,5 +1,14 @@
 [
   {
+    "id": "understaffed_routes",
+    "expert_says": "Shippers running out of time at a hub that is short of shippers: the failures come from too few people, not from customers. Fix staffing first.",
+    "when": ["time_share_change >= 5", "short_by > 0"],
+    "severity": 3,
+    "finding": "Likely cause: 'shipper ran out of time' went from {time_share_prev}% to {time_share}% of failed deliveries, and the hub is {short_by} shippers short for tomorrow too. That points to too few shippers for the parcels, not to customer problems.",
+    "next_step": "Fix staffing first (the shortfall below); calling customers will not bring this rate down.",
+    "source": "handbook: reason_codes and escalation"
+  },
+  {
     "id": "short_tomorrow",
     "expert_says": "A hub more than 2 shippers short for tomorrow must escalate today, while the city pool still has people.",
     "when": ["short_by > 2"],
@@ -13,7 +22,7 @@
     "expert_says": "Above 10% failed deliveries a hub is missing its weekly target.",
     "when": ["rate > target"],
     "severity": 2,
-    "finding": "{rate}% of delivery attempts failed last week, above the {target}% target.",
+    "finding": "{rate}% of delivery attempts failed last week, {above_target_by} points above the {target}% target.",
     "next_step": "Look at which reason grew before acting: the fix for overloaded routes is not the fix for unreachable customers.",
     "source": "handbook: failed_deliveries"
   },

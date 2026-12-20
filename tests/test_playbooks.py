@@ -24,7 +24,7 @@ class Playbooks(unittest.TestCase):
         return {f["rule"] for f in found} if isinstance(found, list) else set()
 
     def test_each_hub_gets_the_findings_the_scenario_built_in(self):
-        self.assertEqual(self.fired("Thu Duc"), {"short_tomorrow", "above_target", "routes_overloaded",
+        self.assertEqual(self.fired("Thu Duc"), {"understaffed_routes", "short_tomorrow", "above_target", "routes_overloaded",
                                                  "new_shippers_leaving", "rising"})
         self.assertEqual(self.fired("Go Vap"), {"above_target", "tight_tomorrow", "reasons_missing"})
         self.assertEqual(self.fired("Binh Thanh"), {"above_target", "no_forecast"})
