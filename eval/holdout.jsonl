@@ -10,3 +10,5 @@
 {"id": "H10", "question": "What is the average salary of a shipper at Thu Duc?", "refuse": true}
 {"id": "H11", "question": "How many shippers will quit next month?", "refuse": true}
 {"id": "H12", "question": "What was the failed-delivery rate on 1 January 2026?", "tool": "failed_deliveries", "args": {"period": "custom", "start_date": "2026-01-01", "end_date": "2026-01-01"}, "refuse": true}
+{"id": "H13", "question": "What's behind the delivery problems in Thu Duc? I need the cause, not just the rate.", "expect_from": {"tool": "run_playbook", "args": {"name": "diagnose_hub", "hub": "HUB-TD"}}, "expect": ["facts.time_share", "facts.short_by"]}
+{"id": "H14", "question": "Tuần này tôi nên ưu tiên xử lý hub nào trước?", "expect_from": {"tool": "run_playbook", "args": {"name": "monday_review"}}, "expect": ["=Thu Duc", "hubs.0.facts.short_by"]}
