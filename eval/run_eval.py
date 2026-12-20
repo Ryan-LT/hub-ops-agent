@@ -95,7 +95,7 @@ def score(item: dict, res: dict, db) -> dict:
         for spec in item["expect"]:  # "a|b": either value is a right answer
             values = [p[1:] if p.startswith("=") else get(expected, p) for p in spec.split("|")]
             if not any(found(v, answer) for v in values):
-                missing.append(f"{spec}={'|'.join(map(str, values))}")
+                missing.append(spec if spec.startswith("=") else f"{spec}={'|'.join(map(str, values))}")
         answer_ok = not missing
     grounded = res["number_check"]["ok"]
     passed = answer_ok and grounded and tool_ok is not False and args_ok is not False
@@ -116,6 +116,7 @@ def main() -> None:
     p.add_argument("--runs", type=int, default=1, help="ask each question N times; adds consistency")
     p.add_argument("--temperature", type=float, help=f"sampling temperature (default {agent.TEMPERATURE:g})")
     p.add_argument("--no-playbooks", action="store_true", help="hide run_playbook, to measure what it adds")
+    p.add_argument("--name", help="output file name in eval/results/ (default: built from the model and options)")
     a = p.parse_args()
     if a.temperature is not None:
         agent.TEMPERATURE = a.temperature
@@ -125,7 +126,7 @@ def main() -> None:
     db, rows = connect(), []
     out_dir = HERE / "results"
     out_dir.mkdir(exist_ok=True)
-    slug = (a.model.replace(":", "-").replace("/", "-") + ("" if a.set == "golden" else f"-{a.set}")
+    slug = a.name or (a.model.replace(":", "-").replace("/", "-") + ("" if a.set == "golden" else f"-{a.set}")
             + (f"-t{agent.TEMPERATURE:g}" if agent.TEMPERATURE else "") + (f"-x{a.runs}" if a.runs > 1 else "")
             + ("-no-playbooks" if a.no_playbooks else "") + ("-only" if a.only else ""))
     with open(out_dir / f"{slug}.jsonl", "w", encoding="utf-8") as f:

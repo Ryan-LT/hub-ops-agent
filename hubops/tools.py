@@ -110,6 +110,7 @@ def failed_deliveries(db: sqlite3.Connection, period: str = "last_week", hub: Op
         return result, trace
     result.update({"attempts": attempts, "failed": failed, "failed_rate_pct": pct(failed, attempts),
                    "target_pct": FAILED_TARGET_PCT})
+    result["vs_target_pct_points"] = round(result["failed_rate_pct"] - FAILED_TARGET_PCT, 1)  # no subtracting
     days = (end - start).days + 1
     p_start, p_end = start - dt.timedelta(days), start - dt.timedelta(1)
     p_rows, p_attempts, p_failed = totals(p_start, p_end)
@@ -312,11 +313,9 @@ TOOL_SCHEMAS = [
                                       "failed_deliveries: definition and target; reason_codes: what each reason means; "
                                       "onboarding: new-shipper rules and early attrition"}}, ["section"]),
     _tool("run_playbook",
-          "Run an expert's playbook: several of the tools above in a fixed order, then the checks an experienced "
-          "hub manager applies, returning findings and next steps. Use it for why-questions (why a hub's "
-          "failed-delivery rate went up), what is wrong at a hub, and what to do first: the reasons from "
-          "failed_deliveries alone miss causes such as staffing and attrition. For a single number, use the "
-          "other tools.",
+          "Expert diagnosis of hubs: runs the other tools in a fixed order and applies an experienced hub "
+          "manager's checks. Use it for why a hub's failed-delivery rate went up (the failure reasons alone miss "
+          "staffing and attrition), what is wrong at a hub, or which hub needs attention first.",
           {"name": {"type": "string", "enum": list(PLAYBOOKS),
                     "description": "; ".join(f"{n}: {p['use_when']}" for n, p in PLAYBOOKS.items())},
            "hub": {"type": "string", "description": "Hub name or ID, needed for diagnose_hub. Hubs: District 7 "
