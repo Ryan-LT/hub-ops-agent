@@ -1,0 +1,83 @@
+trace 490ea212daba  2026-12-20T11:04:59  model qwen3:8b  prompt 53e641c1  data date 2026-12-21
+Q: Which hubs are short of shippers tomorrow?
+
+1. model calls staffing_gap({"date": "tomorrow", "hub": "all"})  7.02 s, 1057 prompt / 28 output tokens
+2. tool staffing_gap({"date": "tomorrow", "hub": "all"})  0.001 s
+     {
+      "date": "2026-12-22 (tomorrow, Tuesday)",
+      "standard": "40 parcels per shipper per day, 10% buffer",
+      "hubs": [
+       {
+        "hub": "District 7",
+        "confirmed_shippers": 26.5,
+        "unconfirmed_on_roster": 1,
+        "forecast_parcels": 848,
+        "required_shippers": 22,
+        "target_with_buffer": 25,
+        "short_by": 0,
+        "below_target_by": 0,
+        "status": "ok"
+       },
+       {
+        "hub": "Thu Duc",
+        "confirmed_shippers": 16.5,
+        "unconfirmed_on_roster": 1,
+        "forecast_parcels": 885,
+        "required_shippers": 23,
+        "target_with_buffer": 26,
+        "short_by": 7,
+        "below_target_by": 10,
+        "status": "short"
+       },
+       {
+        "hub": "Binh Thanh",
+        "confirmed_shippers": 22.5,
+        "unconfirmed_on_roster": 0,
+        "status": "unknown: no forecast"
+       },
+       {
+        "hub": "Go Vap",
+        "confirmed_shippers": 24.5,
+        "unconfirmed_on_roster": 1,
+        "forecast_parcels": 950,
+        "required_shippers": 24,
+        "target_with_buffer": 27,
+        "short_by": 0,
+        "below_target_by": 3,
+        "status": "tight"
+       }
+      ],
+      "short_hubs": [
+       "Thu Duc"
+      ],
+      "tight_hubs": [
+       "Go Vap"
+      ],
+      "ok_hubs": [
+       "District 7"
+      ],
+      "no_forecast_hubs": [
+       "Binh Thanh"
+      ],
+      "data_notes": [
+       "District 7: 1 roster row(s) with no shift, not counted (rule M1)",
+       "Thu Duc: 1 roster row(s) with no shift, not counted (rule M1)",
+       "Binh Thanh: no parcel forecast for 2026-12-22, so its need is not estimated (rule M2)",
+       "Go Vap: 1 roster row(s) with no shift, not counted (rule M1)",
+       "Binh Thanh: roster row for 'SP0116' left out, HR says the shipper has left (rule C1)",
+       "Go Vap: roster row for 'SP0156' left out, HR says the shipper has left (rule C1)",
+       "Go Vap: roster row for 'SP0252' left out, shipper ID not in HR (rule C2)",
+       "Thu Duc: roster row for 'SP0221' left out, shipper ID not in HR (rule C2)",
+       "Thu Duc: roster row for 'SP0082' left out, listed twice, counted once (rule U1)",
+       "District 7: roster row for 'SP0014' left out, listed twice, counted once (rule U1)"
+      ]
+     }
+3. model answers  4.83 s, 1732 prompt / 87 output tokens
+     Thu Duc is short of shippers tomorrow.
+
+     - **Short hubs**: Thu Duc (short by 7 shippers)
+     - **Tight hubs**: Go Vap (below target by 3)
+     - **No forecast**: Binh Thanh (no parcel forecast for 2026-12-22)
+     - **Data note**: Binh Thanh has no forecast, so its need is not estimated.
+
+number check: {'ok': True, 'checked': 5, 'ungrounded': []}  rewritten: False  total 11.9 s
