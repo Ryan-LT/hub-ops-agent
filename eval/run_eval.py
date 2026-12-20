@@ -73,7 +73,8 @@ def score(item: dict, res: dict, db) -> dict:
     tool_ok = args_ok = None
     if item.get("tool"):
         tool_ok = bool(called)
-        args_ok = any(canonical(c["tool"], c["args"]) == canonical(item["tool"], item["args"]) for c in called)
+        wants = item["args"] if isinstance(item["args"], list) else [item["args"]]  # list = any of these is right
+        args_ok = any(canonical(c["tool"], c["args"]) == canonical(item["tool"], w) for c in called for w in wants)
     answer = res["answer"]
     missing = []
     if item.get("refuse"):
@@ -81,11 +82,12 @@ def score(item: dict, res: dict, db) -> dict:
         if not answer_ok:
             missing.append("no refusal")
     else:
-        expected, _ = tools.run_tool(item["tool"], item["args"], db)
-        for spec in item["expect"]:
-            value = spec[1:] if spec.startswith("=") else get(expected, spec)
-            if not found(value, answer):
-                missing.append(f"{spec}={value}")
+        args = item["args"][0] if isinstance(item["args"], list) else item["args"]
+        expected, _ = tools.run_tool(item["tool"], args, db)
+        for spec in item["expect"]:  # "a|b": either value is a right answer
+            values = [p[1:] if p.startswith("=") else get(expected, p) for p in spec.split("|")]
+            if not any(found(v, answer) for v in values):
+                missing.append(f"{spec}={'|'.join(map(str, values))}")
         answer_ok = not missing
     grounded = res["number_check"]["ok"]
     passed = answer_ok and grounded and tool_ok is not False and args_ok is not False
