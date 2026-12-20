@@ -15,6 +15,7 @@ import sqlite3
 from typing import Optional
 
 from .clean import HUB_NAMES, REASON_LABELS, ROOT, hub_id
+from .playbooks import PLAYBOOKS, run_playbook as _run_playbook
 
 TODAY = dt.date.fromisoformat(os.environ.get("HUBOPS_TODAY", "2026-12-21"))  # the dataset's "today"
 HANDBOOK = ROOT / "data" / "docs" / "hub_ops_handbook.md"
@@ -131,6 +132,7 @@ def failed_deliveries(db: sqlite3.Connection, period: str = "last_week", hub: Op
     no_reason, unclassified = reasons.pop("not_recorded", 0), reasons.pop("unclassified", 0)
     result["top_reasons"] = [{"reason": REASON_LABELS[code], "failed": n, "share_of_failed_pct": pct(n, failed)}
                              for code, n in list(reasons.items())[:5]]
+    result["failed_without_reason_pct"] = pct(no_reason, failed)
     duplicates = db.execute(FD_DUPLICATES, params).fetchone()[0]
     result["data_notes"] = [f"{duplicates} duplicate re-uploaded scans left out (rule D1)",
                             f"{no_reason} failed scans have no reason recorded (rule R2)",
@@ -263,6 +265,14 @@ def read_handbook(db: sqlite3.Connection, section: str) -> tuple:
     return {"section": section, "text": sections[section]}, {"source": f"data/docs/{HANDBOOK.name} § {section}"}
 
 
+# ---- expert playbooks -------------------------------------------------------
+def run_playbook(db: sqlite3.Connection, name: str, hub: Optional[str] = None) -> tuple:
+    try:
+        return _run_playbook(db, name, hub, run_tool)
+    except ValueError as e:
+        raise ToolError(str(e))
+
+
 # ---- schemas the model sees -------------------------------------------------
 HUB_ARG = {"type": "string", "description": "Hub name or ID; leave out for all hubs. Hubs: District 7 (HUB-Q7), "
                                             "Thu Duc (HUB-TD), Binh Thanh (HUB-BT), Go Vap (HUB-GV)."}
@@ -301,9 +311,18 @@ TOOL_SCHEMAS = [
                        "description": "staffing: standard per shipper and buffer; escalation: what to do when short; "
                                       "failed_deliveries: definition and target; reason_codes: what each reason means; "
                                       "onboarding: new-shipper rules and early attrition"}}, ["section"]),
+    _tool("run_playbook",
+          "Run an expert's playbook: several of the tools above in a fixed order, then the checks an experienced "
+          "hub manager applies, returning findings and next steps. Use it when the question asks why, what is "
+          "wrong, or what to do first. For a single number, use the other tools.",
+          {"name": {"type": "string", "enum": list(PLAYBOOKS),
+                    "description": "; ".join(f"{n}: {p['use_when']}" for n, p in PLAYBOOKS.items())},
+           "hub": {"type": "string", "description": "Hub name or ID, needed for diagnose_hub. Hubs: District 7 "
+                                                    "(HUB-Q7), Thu Duc (HUB-TD), Binh Thanh (HUB-BT), Go Vap (HUB-GV)."}},
+          ["name"]),
 ]
 TOOLS = {"failed_deliveries": failed_deliveries, "staffing_gap": staffing_gap,
-         "early_attrition": early_attrition, "read_handbook": read_handbook}
+         "early_attrition": early_attrition, "read_handbook": read_handbook, "run_playbook": run_playbook}
 
 
 def run_tool(name: str, args: dict, db: sqlite3.Connection) -> tuple:

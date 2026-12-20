@@ -1,0 +1,23 @@
+[
+  {
+    "name": "diagnose_hub",
+    "use_when": "why a hub's failed deliveries went up, or what is wrong at one hub",
+    "steps": [
+      {"as": "last", "task": "Failed deliveries last week, with the reasons",
+       "tool": "failed_deliveries", "args": {"period": "last_week", "hub": "{hub}"}},
+      {"as": "prev", "task": "The week before, to see what changed",
+       "tool": "failed_deliveries", "args": {"period": "week_before_last", "hub": "{hub}"}},
+      {"as": "staff", "task": "Whether the hub is short of shippers tomorrow",
+       "tool": "staffing_gap", "args": {"date": "tomorrow", "hub": "{hub}"}},
+      {"as": "attr", "task": "Whether the hub's new shippers leave in their first month",
+       "tool": "early_attrition", "args": {}}
+    ],
+    "rules": ["short_tomorrow", "above_target", "routes_overloaded", "no_forecast", "new_shippers_leaving",
+              "rising", "tight_tomorrow", "reasons_missing"]
+  },
+  {
+    "name": "monday_review",
+    "use_when": "which hubs need attention first this week, and what to do at each",
+    "for_each_hub": "diagnose_hub"
+  }
+]

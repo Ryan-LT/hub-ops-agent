@@ -1,0 +1,74 @@
+[
+  {
+    "id": "short_tomorrow",
+    "expert_says": "A hub more than 2 shippers short for tomorrow must escalate today, while the city pool still has people.",
+    "when": ["short_by > 2"],
+    "severity": 3,
+    "finding": "{short_by} shippers short for tomorrow ({confirmed} confirmed, {required} required).",
+    "next_step": "Request part-time shippers from the city pool by 15:00 today. If the pool cannot cover it, agree with the area manager which routes move to the next day, before 18:00.",
+    "source": "handbook: escalation"
+  },
+  {
+    "id": "above_target",
+    "expert_says": "Above 10% failed deliveries a hub is missing its weekly target.",
+    "when": ["rate > target"],
+    "severity": 2,
+    "finding": "{rate}% of delivery attempts failed last week, above the {target}% target.",
+    "next_step": "Look at which reason grew before acting: the fix for overloaded routes is not the fix for unreachable customers.",
+    "source": "handbook: failed_deliveries"
+  },
+  {
+    "id": "routes_overloaded",
+    "expert_says": "When 'shipper ran out of time' grows, routes are overloaded: calling customers will not fix it, capacity will.",
+    "when": ["time_share_change >= 5"],
+    "severity": 2,
+    "finding": "'Shipper ran out of time' went from {time_share_prev}% to {time_share}% of failed deliveries: routes look overloaded.",
+    "next_step": "Check the hub's staffing before anything else: too few shippers for the parcels shows up as this reason.",
+    "source": "handbook: reason_codes"
+  },
+  {
+    "id": "no_forecast",
+    "expert_says": "Without a forecast nobody can tell whether the hub is short, and the pool deadline is 15:00.",
+    "when": ["forecast_missing == 1"],
+    "severity": 2,
+    "finding": "No parcel forecast for tomorrow, so its staffing need cannot be checked.",
+    "next_step": "Ask planning for the forecast before 15:00, the deadline for requesting pool shippers.",
+    "source": "handbook: escalation (deadline); the agent never estimates a missing forecast"
+  },
+  {
+    "id": "new_shippers_leaving",
+    "expert_says": "A hub that loses far more new shippers than the others stays short however many it hires.",
+    "when": ["attrition_vs_company >= 10"],
+    "severity": 2,
+    "finding": "{attrition_rate}% of the hub's recent new shippers left within 30 days, against {attrition_company}% across all hubs.",
+    "next_step": "Check that the day-7 and day-21 check-ins happen, and ask leavers why: the data has no exit reasons.",
+    "source": "handbook: onboarding; the 10-point gap is an assumption to confirm with a hub manager"
+  },
+  {
+    "id": "rising",
+    "expert_says": "At about 5,000 attempts a week per hub, a rise of 2 points or more is a real change, not noise.",
+    "when": ["rate_change >= 2"],
+    "severity": 1,
+    "finding": "The rate rose {rate_change} points on the week before ({rate_prev}%).",
+    "next_step": "Compare the reasons week on week to see what changed.",
+    "source": "assumption to confirm: the 2-point threshold"
+  },
+  {
+    "id": "tight_tomorrow",
+    "expert_says": "Covered but below the buffer means one no-show makes the hub short.",
+    "when": ["short_by == 0", "below_target_by > 0"],
+    "severity": 1,
+    "finding": "Covered for tomorrow, but {below_target_by} below the target with buffer ({target_with_buffer}).",
+    "next_step": "Get the blank roster rows filled in, or line up a standby shipper.",
+    "source": "handbook: staffing"
+  },
+  {
+    "id": "reasons_missing",
+    "expert_says": "Above 5% of failed scans without a reason, the shippers need a refresher.",
+    "when": ["no_reason_pct > 5"],
+    "severity": 1,
+    "finding": "{no_reason_pct}% of failed scans have no reason recorded, above the 5% limit.",
+    "next_step": "Run a refresher with the hub's shippers on recording failure reasons.",
+    "source": "handbook: failed_deliveries"
+  }
+]
