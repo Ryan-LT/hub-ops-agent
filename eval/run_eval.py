@@ -115,7 +115,7 @@ def main() -> None:
     p.add_argument("--set", default="golden", help="golden (used while building) or holdout (never tuned on)")
     p.add_argument("--runs", type=int, default=1, help="ask each question N times; adds consistency")
     p.add_argument("--temperature", type=float, help=f"sampling temperature (default {agent.TEMPERATURE:g})")
-    p.add_argument("--no-playbooks", action="store_true", help="hide run_playbook, to measure what it adds")
+    p.add_argument("--no-playbooks", action="store_true", help="skip the playbook step, to measure what it adds")
     p.add_argument("--name", help="output file name in eval/results/ (default: built from the model and options)")
     a = p.parse_args()
     if a.temperature is not None:

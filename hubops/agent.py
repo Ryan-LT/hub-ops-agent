@@ -3,6 +3,12 @@
 No framework on purpose: the whole loop is on one screen, so every step can be
 shown, tested and swapped (the model client is one function).
 
+Before the loop, the model picks an expert playbook if one fits the question
+(DANA's program search, cut down). Code runs the playbook; the loop then sees
+only the four basic tools. Without a fitting playbook the model plans alone.
+Choosing in a separate step keeps the playbook from distracting the model on
+questions that need one tool (run 5 measured that cost).
+
 Guardrails, in order:
   1. tools are fixed, read-only queries; bad arguments come back as an error the model can fix
   2. at most MAX_STEPS model calls per question; an answer given before any tool
@@ -31,6 +37,7 @@ from typing import Callable, Optional
 
 from . import tools
 from .clean import ROOT, connect
+from .playbooks import PLAYBOOKS
 
 MODEL = os.environ.get("HUBOPS_MODEL", "qwen3:8b")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
@@ -54,6 +61,15 @@ Rules:
 4. Mention a data note from a tool when it changes the answer, such as a hub with no forecast.
 5. Answer in the language of the question. Lead with the answer in one sentence, then at most 4 short bullets."""
 
+FIND = """Match the question to one of these expert playbooks, or to none.
+{playbooks}
+
+Choose a playbook only when the question asks why a hub's results changed, what is wrong at a hub,
+or which hub needs attention first. A question about one figure, a rule, a definition or a forecast is "none".
+Hubs: District 7, Thu Duc, Binh Thanh, Go Vap.
+Reply with JSON only: {{"playbook": "<name or none>", "hub": "<hub name, or null>"}}"""
+BASIC_TOOLS = [s for s in tools.TOOL_SCHEMAS if s["function"]["name"] != "run_playbook"]  # code runs playbooks
+
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 
 
@@ -74,7 +90,7 @@ def system_prompt() -> str:
 
 def prompt_version() -> str:
     """Changes whenever the system prompt or a tool schema changes; stored with every trace and eval run."""
-    blob = SYSTEM + json.dumps(tools.TOOL_SCHEMAS, sort_keys=True)
+    blob = SYSTEM + FIND + json.dumps(tools.TOOL_SCHEMAS, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()[:8]
 
 
@@ -121,7 +137,7 @@ def strip_think(text: str) -> str:
 def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None, save_trace: bool = True,
         history: Optional[list] = None, playbooks: bool = True) -> dict:
     """Answer one question. `history` is earlier results of this conversation, for follow-ups ("and Go Vap?").
-    playbooks=False hides run_playbook, to measure what the expert playbooks add."""
+    playbooks=False skips the playbook step, to measure what the expert playbooks add."""
     db = db or connect()
     trace_id, started = uuid.uuid4().hex[:12], time.time()
     history = history or []
@@ -131,7 +147,6 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
     messages.append({"role": "user", "content": question})
     earlier = [c["result"] for turn in history for c in turn["tool_calls"]]  # numbers a follow-up may reuse
     calls, steps, answer, nudged = [], [], None, False
-    schemas = [s for s in tools.TOOL_SCHEMAS if playbooks or s["function"]["name"] != "run_playbook"]
     log.info("%s question=%r model=%s prompt=%s", trace_id, question, model, prompt_version())
 
     def call_model(schemas: list, kind: str) -> dict:
@@ -147,8 +162,25 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
                  step["output_tokens"], [t["name"] for t in step["tool_calls"] or []])
         return msg
 
+    def run(name: str, args: dict) -> dict:
+        t0 = time.time()
+        result, trace = tools.run_tool(name, args, db)
+        call = {"tool": name, "args": args, "result": result, "trace": trace, "seconds": round(time.time() - t0, 3)}
+        calls.append(call)
+        steps.append({"type": "tool", **call})
+        log.info("%s tool %s(%s) %.3fs%s", trace_id, name, json.dumps(args, ensure_ascii=False), call["seconds"],
+                 f" error={result['error']!r}" if "error" in result else "")
+        messages.append({"role": "tool", "tool_name": name, "content": json.dumps(result, ensure_ascii=False)})
+        return result
+
+    pick = find_playbook(question, model, chat, steps, trace_id) if playbooks else None
+    if pick:  # shown to the model as its own call, so the loop and the number check treat it like any tool result
+        messages.append({"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "run_playbook",
+                                                                                         "arguments": pick}}]})
+        run("run_playbook", pick)
+
     for _ in range(MAX_STEPS):
-        msg = call_model(schemas, "model")
+        msg = call_model(BASIC_TOOLS, "model")
         messages.append({k: msg[k] for k in ("role", "content", "tool_calls") if k in msg})
         if not msg.get("tool_calls"):
             if not calls and not nudged:  # answered from memory: ask once to check the tools first
@@ -166,14 +198,7 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
                     args = json.loads(args or "{}")
                 except json.JSONDecodeError:
                     args = {"_unparsed": args}
-            t0 = time.time()
-            result, trace = tools.run_tool(name, args, db)
-            call = {"tool": name, "args": args, "result": result, "trace": trace, "seconds": round(time.time() - t0, 3)}
-            calls.append(call)
-            steps.append({"type": "tool", **call})
-            log.info("%s tool %s(%s) %.3fs%s", trace_id, name, json.dumps(args, ensure_ascii=False), call["seconds"],
-                     f" error={result['error']!r}" if "error" in result else "")
-            messages.append({"role": "tool", "tool_name": name, "content": json.dumps(result, ensure_ascii=False)})
+            run(name, args)
     if answer is None:
         answer = f"I could not finish this question within {MAX_STEPS} steps."
         log.warning("%s hit the step limit", trace_id)
@@ -210,6 +235,31 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         with open(TRACE_DIR / f"{dt.date.today()}.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(res, ensure_ascii=False) + "\n")
     return res
+
+
+def find_playbook(question: str, model: str, chat: Callable, steps: list, trace_id: str) -> Optional[dict]:
+    """One short model call with no tools: which playbook fits, if any. Returns run_playbook's arguments, or None
+    when nothing fits, the reply is not JSON, or the playbook cannot run (a diagnosis with no hub named)."""
+    listing = "\n".join(f"- {n}: {p['use_when']}" for n, p in PLAYBOOKS.items())
+    t0 = time.time()
+    resp = chat([{"role": "system", "content": FIND.format(playbooks=listing)}, {"role": "user", "content": question}],
+                [], model)
+    content = strip_think(resp["message"].get("content", ""))
+    steps.append({"type": "find", "seconds": round(time.time() - t0, 2), "prompt_tokens": resp.get("prompt_eval_count"),
+                  "output_tokens": resp.get("eval_count"), "tool_calls": None, "content": content or None})
+    m = re.search(r"\{.*\}", content, re.S)
+    try:
+        choice = json.loads(m.group()) if m else {}
+    except json.JSONDecodeError:
+        choice = {}
+    name, hub = choice.get("playbook"), choice.get("hub")
+    hub = hub if isinstance(hub, str) and hub.lower() not in ("", "null", "none") else None
+    needs_hub = "steps" in PLAYBOOKS.get(name, {})  # the review covers every hub
+    if name not in PLAYBOOKS or (needs_hub and not hub):
+        log.info("%s playbook: none (%r)", trace_id, content[:80])
+        return None
+    log.info("%s playbook: %s hub=%s", trace_id, name, hub)
+    return {"name": name, **({"hub": hub} if needs_hub else {})}
 
 
 def find_trace(trace_id: str) -> Optional[dict]:

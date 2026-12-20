@@ -33,8 +33,8 @@ class AgentLoop(unittest.TestCase):
     def setUpClass(cls):
         cls.db = connect()
 
-    def ask(self, chat, question="q"):
-        return agent.ask(question, chat=chat, db=self.db, save_trace=False)
+    def ask(self, chat, question="q"):  # the loop alone; the playbook step has its own tests below
+        return agent.ask(question, chat=chat, db=self.db, save_trace=False, playbooks=False)
 
     def test_tool_then_grounded_answer(self):
         chat = scripted(call("failed_deliveries", period="last_week"),
@@ -85,7 +85,7 @@ class AgentLoop(unittest.TestCase):
         first = self.ask(scripted(call("staffing_gap", date="tomorrow"), {"content": "Thu Duc is short by 7."}))
         chat = scripted(call("staffing_gap", date="tomorrow", hub="Go Vap"),
                         {"content": "Go Vap is tight: 24.5 confirmed, Thu Duc was short by 7."})
-        res = agent.ask("And Go Vap?", chat=chat, db=self.db, save_trace=False, history=[first])
+        res = agent.ask("And Go Vap?", chat=chat, db=self.db, save_trace=False, history=[first], playbooks=False)
         sent = chat.sent[0]["messages"]
         self.assertEqual([m["role"] for m in sent], ["system", "user", "assistant", "user"])
         self.assertEqual(sent[2]["content"], "Thu Duc is short by 7.")
@@ -106,10 +106,37 @@ class AgentLoop(unittest.TestCase):
         self.assertTrue(res["number_check"]["ok"])
 
 
-    def test_playbooks_can_be_hidden_for_the_comparison(self):
+    def test_playbook_is_chosen_first_then_the_loop_sees_only_basic_tools(self):
+        chat = scripted({"content": '```json\n{"playbook": "diagnose_hub", "hub": "Thu Duc"}\n```'},
+                        {"content": "Thu Duc is short by 7 shippers tomorrow."})
+        res = agent.ask("Why did Thu Duc get worse?", chat=chat, db=self.db, save_trace=False)
+        self.assertEqual(chat.sent[0]["tools"], [])  # choosing is one call with no tools
+        self.assertIn("diagnose_hub", chat.sent[0]["messages"][0]["content"])
+        self.assertEqual(res["tool_calls"][0]["args"], {"name": "diagnose_hub", "hub": "Thu Duc"})
+        self.assertNotIn("run_playbook", [t["function"]["name"] for t in chat.sent[1]["tools"]])
+        self.assertEqual(chat.sent[1]["messages"][-1]["role"], "tool")
+        self.assertEqual([s["type"] for s in res["steps"]], ["find", "tool", "model"])
+        self.assertTrue(res["number_check"]["ok"])  # 7 comes from the playbook's result
+
+    def test_no_playbook_means_the_model_plans_alone(self):
+        for reply in ('{"playbook": "none", "hub": null}', '{"playbook": "diagnose_hub", "hub": null}', "none"):
+            with self.subTest(reply=reply):
+                chat = scripted({"content": reply}, call("read_handbook", section="staffing"),
+                                {"content": "One shipper handles 150 parcels a day."})
+                res = agent.ask("q", chat=chat, db=self.db, save_trace=False)
+                self.assertEqual([c["tool"] for c in res["tool_calls"]], ["read_handbook"])
+                self.assertEqual(res["steps"][0]["type"], "find")
+
+    def test_review_needs_no_hub(self):
+        chat = scripted({"content": '{"playbook": "monday_review", "hub": "Go Vap"}'}, {"content": "Thu Duc first."})
+        res = agent.ask("Which hub first?", chat=chat, db=self.db, save_trace=False)
+        self.assertEqual(res["tool_calls"][0]["args"], {"name": "monday_review"})
+
+    def test_playbooks_can_be_skipped_for_the_comparison(self):
         chat = scripted({"content": "ok"})
-        agent.ask("q", chat=chat, db=self.db, save_trace=False, playbooks=False)
-        self.assertNotIn("run_playbook", [t["function"]["name"] for t in chat.sent[0]["tools"]])
+        res = agent.ask("q", chat=chat, db=self.db, save_trace=False, playbooks=False)
+        self.assertNotIn("find", [s["type"] for s in res["steps"]])
+        self.assertIn("Hub Ops Assistant", chat.sent[0]["messages"][0]["content"])
 
     def test_feedback_is_saved_with_its_trace(self):
         with tempfile.TemporaryDirectory() as d:

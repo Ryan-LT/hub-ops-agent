@@ -66,7 +66,7 @@ def show_trace(t: dict) -> None:
             print(textwrap.indent(json.dumps(s["result"], ensure_ascii=False, indent=1), "     "))
         else:
             what = ("calls " + ", ".join(f"{c['name']}({json.dumps(c.get('arguments'), ensure_ascii=False)})"
-                                         for c in s["tool_calls"])) if s["tool_calls"] else "answers"
+                                         for c in s["tool_calls"])) if s["tool_calls"] else "picks a playbook" if s["type"] == "find" else "answers"
             print(f"{i}. {s['type']} {what}  {s['seconds']} s, {s['prompt_tokens']} prompt / "
                   f"{s['output_tokens']} output tokens")
             if s["content"]:
