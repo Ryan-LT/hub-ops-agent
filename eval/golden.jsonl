@@ -5,7 +5,7 @@
 {"id": "FD5", "question": "How many failed deliveries did Go Vap have last week?", "tool": "failed_deliveries", "args": {"period": "last_week", "hub": "HUB-GV"}, "expect": ["failed"]}
 {"id": "FD6", "question": "What was the failed-delivery rate over the last 4 weeks?", "tool": "failed_deliveries", "args": {"period": "last_4_weeks"}, "expect": ["failed_rate_pct"]}
 {"id": "FD7", "question": "Tuần trước tỷ lệ giao thất bại của hub Quận 7 là bao nhiêu?", "tool": "failed_deliveries", "args": {"period": "last_week", "hub": "HUB-Q7"}, "expect": ["failed_rate_pct"]}
-{"id": "FD8", "question": "Why did so many deliveries fail at Thu Duc last week?", "tool": "failed_deliveries", "args": {"period": "last_week", "hub": "HUB-TD"}, "expect": ["top_reasons.0.reason"]}
+{"id": "FD8", "question": "Why did so many deliveries fail at Thu Duc last week?", "expect_from": {"tool": "failed_deliveries", "args": {"period": "last_week", "hub": "HUB-TD"}}, "expect": ["top_reasons.0.reason"]}
 {"id": "FD9", "question": "What was the failed-delivery rate in the week of 30 November to 6 December?", "tool": "failed_deliveries", "args": {"period": "custom", "start_date": "2026-11-30", "end_date": "2026-12-06"}, "expect": ["failed_rate_pct"]}
 {"id": "FD10", "question": "How is the failed-delivery rate this week so far?", "tool": "failed_deliveries", "args": {"period": "this_week"}, "refuse": true}
 {"id": "ST1", "question": "Which hubs are short of shippers tomorrow?", "tool": "staffing_gap", "args": {"date": "tomorrow"}, "expect": ["short_hubs", "no_forecast_hubs"]}

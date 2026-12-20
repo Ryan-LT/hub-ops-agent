@@ -313,8 +313,10 @@ TOOL_SCHEMAS = [
                                       "onboarding: new-shipper rules and early attrition"}}, ["section"]),
     _tool("run_playbook",
           "Run an expert's playbook: several of the tools above in a fixed order, then the checks an experienced "
-          "hub manager applies, returning findings and next steps. Use it when the question asks why, what is "
-          "wrong, or what to do first. For a single number, use the other tools.",
+          "hub manager applies, returning findings and next steps. Use it for why-questions (why a hub's "
+          "failed-delivery rate went up), what is wrong at a hub, and what to do first: the reasons from "
+          "failed_deliveries alone miss causes such as staffing and attrition. For a single number, use the "
+          "other tools.",
           {"name": {"type": "string", "enum": list(PLAYBOOKS),
                     "description": "; ".join(f"{n}: {p['use_when']}" for n, p in PLAYBOOKS.items())},
            "hub": {"type": "string", "description": "Hub name or ID, needed for diagnose_hub. Hubs: District 7 "
