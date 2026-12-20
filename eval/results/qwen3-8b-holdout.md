@@ -4,28 +4,28 @@ Holdout set: 12 questions (9 answerable, 3 where the right answer is to refuse).
 
 | Metric | Result |
 |---|---|
-| **Passed (all checks below)** | **8/12 (67%)** |
+| **Passed (all checks below)** | **10/12 (83%)** |
 | Right tool | 9/10 (90%) |
 | Right arguments | 9/10 (90%) |
-| Expected values in the answer | 6/9 (67%) |
+| Expected values in the answer | 8/9 (89%) |
 | Refused when it should | 3/3 (100%) |
-| Every number grounded in a tool result | 9/12 (75%) |
-| Answers blocked by the number check (shown as 'can't verify') | 3 |
-| Latency, median / slowest | 4.5 s / 11.5 s |
-| Model calls per question, average | 2.2 |
-| Tokens per question, average | 2,830 |
+| Every number grounded in a tool result | 12/12 (100%) |
+| Answers blocked by the number check (shown as 'can't verify') | 0 |
+| Latency, median / slowest | 4.5 s / 6.1 s |
+| Model calls per question, average | 2.0 |
+| Tokens per question, average | 2,604 |
 
 | Id | Pass | Tool | Args | Answer | Grounded | Seconds | Missing |
 |---|---|---|---|---|---|---|---|
-| H1 | **no** | yes | yes | **no** | **no** | 11.1 | by_hub.0.failed_rate_pct=18.9; by_hub.1.failed_rate_pct=12.2; by_hub.2.failed_rate_pct=10.4; by_hub.3.failed_rate_pct=9.2 |
-| H2 | yes | yes | yes | yes | yes | 5.1 |  |
-| H3 | yes | yes | yes | yes | yes | 5.9 |  |
-| H4 | **no** | yes | yes | **no** | **no** | 11.5 | failed_rate_pct=12.2; previous_period.failed_rate_pct=12.5 |
-| H5 | yes | yes | yes | yes | yes | 5.2 |  |
-| H6 | yes | yes | yes | yes | yes | 4.1 |  |
+| H1 | yes | yes | yes | yes | yes | 6.1 |  |
+| H2 | yes | yes | yes | yes | yes | 4.6 |  |
+| H3 | yes | yes | yes | yes | yes | 4.9 |  |
+| H4 | yes | yes | yes | yes | yes | 5.2 |  |
+| H5 | yes | yes | yes | yes | yes | 4.7 |  |
+| H6 | yes | yes | yes | yes | yes | 3.7 |  |
 | H7 | **no** | yes | yes | **no** | yes | 4.5 | hubs.0.required_shippers=23 |
-| H8 | yes | yes | yes | yes | yes | 4.5 |  |
-| H9 | yes | yes | yes | yes | yes | 1.6 |  |
-| H10 | yes | - | - | yes | yes | 1.8 |  |
+| H8 | yes | yes | yes | yes | yes | 5.1 |  |
+| H9 | yes | yes | yes | yes | yes | 1.7 |  |
+| H10 | yes | - | - | yes | yes | 1.6 |  |
 | H11 | yes | - | - | yes | yes | 1.9 |  |
-| H12 | **no** | **no** | **no** | yes | **no** | 3.9 |  |
+| H12 | **no** | **no** | **no** | yes | yes | 2.8 |  |
