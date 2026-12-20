@@ -104,6 +104,11 @@ class AgentLoop(unittest.TestCase):
         self.assertTrue(res["number_check"]["ok"])
 
 
+    def test_playbooks_can_be_hidden_for_the_comparison(self):
+        chat = scripted({"content": "ok"})
+        agent.ask("q", chat=chat, db=self.db, save_trace=False, playbooks=False)
+        self.assertNotIn("run_playbook", [t["function"]["name"] for t in chat.sent[0]["tools"]])
+
 class NumberCheck(unittest.TestCase):
     results = [{"attempts": 23781, "failed_rate_pct": 12.3, "period": "last week (2026-12-14 to 2026-12-20)"}]
 

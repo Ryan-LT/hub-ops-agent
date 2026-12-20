@@ -35,6 +35,7 @@ from .clean import ROOT, connect
 MODEL = os.environ.get("HUBOPS_MODEL", "qwen3:8b")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 TRACE_DIR = Path(os.environ.get("HUBOPS_TRACE_DIR", ROOT / "traces"))
+TEMPERATURE = float(os.environ.get("HUBOPS_TEMPERATURE", "0"))  # 0: repeatable runs; the eval can raise it
 MAX_STEPS = 6
 log = logging.getLogger("hubops")
 log.addHandler(logging.NullHandler())  # the app (ask.py) decides where logs go
@@ -59,7 +60,7 @@ def chat_ollama(messages: list, tool_schemas: list, model: str) -> dict:
     """One model call; returns Ollama's response ({"message": ..., token counts}).
     Swap this function to use vLLM or any OpenAI-compatible server instead."""
     body = {"model": model, "messages": messages, "tools": tool_schemas, "stream": False, "think": False,
-            "options": {"temperature": 0}}
+            "options": {"temperature": TEMPERATURE, "num_ctx": 8192}}  # explicit: past its default Ollama truncates without an error
     req = urllib.request.Request(f"{OLLAMA_URL}/api/chat", json.dumps(body).encode(),
                                  {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=900) as r:
@@ -117,8 +118,9 @@ def strip_think(text: str) -> str:
 
 # ---- the loop ---------------------------------------------------------------
 def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None, save_trace: bool = True,
-        history: Optional[list] = None) -> dict:
-    """Answer one question. `history` is earlier results of this conversation, for follow-ups ("and Go Vap?")."""
+        history: Optional[list] = None, playbooks: bool = True) -> dict:
+    """Answer one question. `history` is earlier results of this conversation, for follow-ups ("and Go Vap?").
+    playbooks=False hides run_playbook, to measure what the expert playbooks add."""
     db = db or connect()
     trace_id, started = uuid.uuid4().hex[:12], time.time()
     history = history or []
@@ -128,6 +130,7 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
     messages.append({"role": "user", "content": question})
     earlier = [c["result"] for turn in history for c in turn["tool_calls"]]  # numbers a follow-up may reuse
     calls, steps, answer, nudged = [], [], None, False
+    schemas = [s for s in tools.TOOL_SCHEMAS if playbooks or s["function"]["name"] != "run_playbook"]
     log.info("%s question=%r model=%s prompt=%s", trace_id, question, model, prompt_version())
 
     def call_model(schemas: list, kind: str) -> dict:
@@ -144,7 +147,7 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         return msg
 
     for _ in range(MAX_STEPS):
-        msg = call_model(tools.TOOL_SCHEMAS, "model")
+        msg = call_model(schemas, "model")
         messages.append({k: msg[k] for k in ("role", "content", "tool_calls") if k in msg})
         if not msg.get("tool_calls"):
             if not calls and not nudged:  # answered from memory: ask once to check the tools first
@@ -192,7 +195,7 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         log.warning("%s answer blocked by the number check", trace_id)
     model_steps = [s for s in steps if s["type"] != "tool"]
     res = {"trace_id": trace_id, "time": dt.datetime.now().isoformat(timespec="seconds"), "model": model,
-           "prompt_version": prompt_version(), "data_today": tools.TODAY.isoformat(), "question": question,
+           "prompt_version": prompt_version(), "temperature": TEMPERATURE, "playbooks": playbooks, "data_today": tools.TODAY.isoformat(), "question": question,
            "history_turns": len(history),
            "answer": answer, "blocked": blocked, "draft": draft if blocked else None,
            "tool_calls": calls, "number_check": check, "rewritten": rewritten,
@@ -216,3 +219,4 @@ def find_trace(trace_id: str) -> Optional[dict]:
         if trace_id in ("last", t["trace_id"]):
             return t
     return None
+
