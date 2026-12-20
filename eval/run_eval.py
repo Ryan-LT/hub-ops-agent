@@ -11,8 +11,8 @@ the unit tests), so this measures the model layer: did it pick the right tool,
 pass the right arguments, report the numbers faithfully, and refuse when the
 data cannot answer.
 
-Writes eval/results/<model>.md (the table) and prints each failing answer, so
-it can be read by hand.
+Writes eval/results/<model>.md (the table) and eval/results/<model>.jsonl
+(every answer with its full trace).
 """
 from __future__ import annotations
 
@@ -20,7 +20,6 @@ import argparse
 import json
 import statistics
 import sys
-import textwrap
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -113,18 +112,18 @@ def main() -> None:
     out_dir = HERE / "results"
     out_dir.mkdir(exist_ok=True)
     slug = a.model.replace(":", "-").replace("/", "-") + ("" if a.set == "golden" else f"-{a.set}")
-    for item in golden:
-        res = ask(item["question"], model=a.model, db=db, save_trace=False)
-        s = score(item, res, db)
-        rows.append({"id": item["id"], **s, "blocked": res["blocked"], "seconds": res["seconds"],
-                     "model_calls": res["model_calls"],
-                     "tokens": res["tokens"]["prompt"] + res["tokens"]["output"],
-                     "tools": [c["tool"] for c in res["tool_calls"]], "answer": res["answer"]})
-        mark = "PASS" if s["pass"] else "FAIL"
-        print(f"{mark} {item['id']:5} {res['seconds']:6.1f}s  {', '.join(rows[-1]['tools']) or '-':32} "
-              f"{'; '.join(s['missing'])}", flush=True)
-        if not s["pass"]:
-            print(textwrap.indent(res["answer"], "      "), flush=True)
+    with open(out_dir / f"{slug}.jsonl", "w", encoding="utf-8") as f:
+        for item in golden:
+            res = ask(item["question"], model=a.model, db=db, save_trace=False)
+            s = score(item, res, db)
+            rows.append({"id": item["id"], **s, "blocked": res["blocked"], "seconds": res["seconds"],
+                         "model_calls": res["model_calls"],
+                         "tokens": res["tokens"]["prompt"] + res["tokens"]["output"],
+                         "tools": [c["tool"] for c in res["tool_calls"]], "answer": res["answer"]})
+            f.write(json.dumps({"item": item, "score": s, "result": res}, ensure_ascii=False) + "\n")
+            mark = "PASS" if s["pass"] else "FAIL"
+            print(f"{mark} {item['id']:5} {res['seconds']:6.1f}s  {', '.join(rows[-1]['tools']) or '-':32} "
+                  f"{'; '.join(s['missing'])}", flush=True)
 
     secs = sorted(r["seconds"] for r in rows)
     answerable = [r for r in rows if not any(g["id"] == r["id"] and g.get("refuse") for g in golden)]
