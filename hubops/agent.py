@@ -91,7 +91,7 @@ def allowed_numbers(obj) -> set:
     if isinstance(obj, bool):
         return set()
     if isinstance(obj, (int, float)):
-        return {float(obj)}
+        return {float(obj), abs(float(obj))}  # "down 0.3 points" for a change of -0.3
     if isinstance(obj, str):
         return set().union(*(readings(t) for t in NUMBER.findall(obj))) if NUMBER.search(obj) else set()
     items = obj.values() if isinstance(obj, dict) else obj if isinstance(obj, list) else []
@@ -99,7 +99,7 @@ def allowed_numbers(obj) -> set:
 
 
 def number_check(answer: str, question: str, results: list) -> dict:
-    allowed = allowed_numbers(results) | allowed_numbers(question)
+    allowed = allowed_numbers(results) | allowed_numbers(question) | allowed_numbers(system_prompt())
     tokens = NUMBER.findall(answer)
     bad = []
     for tok in tokens:
