@@ -2,7 +2,7 @@
 
 A small AI agent that answers a last-mile delivery company's daily operations questions from messy data, runs on a local open-weight model, and shows where every number comes from.
 
-Everything here is fictional: the company, the people and the data are synthetic. The one-page brief is in [BRIEF.md](BRIEF.md).
+Everything here is fictional: the company, the people and the data are synthetic. The one-page brief is in [BRIEF.md](BRIEF.md); how it is built and checked is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## What it answers
 
@@ -12,37 +12,107 @@ A hub manager's Monday, in English or Vietnamese:
 2. **Do we have enough shippers tomorrow?** Which hubs are short, tight or fine, and by how many.
 3. **Why do we keep running short?** Are new shippers leaving in their first 30 days, and what do our onboarding rules say?
 
-## Run it
+The data has real problems, and the agent deals with them. The TMS re-uploads scans, dates come in two formats, failure reasons are free text in three styles, the hand-typed roster lists people HR says have left, and one hub's forecast is missing. That last one gets "I can't size Binh Thanh: no forecast", never a guess.
+
+## Run the demo
 
 You need Python 3.9 or newer (standard library only: nothing to `pip install`) and [Ollama](https://ollama.com).
 
 ```bash
-ollama pull qwen3:8b
+ollama pull qwen3:8b          # about 5 GB
+git clone <this repo> && cd hub-ops-agent
 python3 ask.py "Which hubs are short of shippers tomorrow?"
-python3 ask.py --sql "What was our failed-delivery rate last week?"   # show the SQL behind each number
-python3 ask.py --rules                           # the data-cleaning rules
-python3 ask.py                                   # interactive
 ```
 
-The database builds itself from `data/raw/` on first run; `python3 -m hubops.clean` rebuilds it and prints the cleaning log. The dataset's "today" is Monday 21 December 2026.
+The database builds itself from `data/raw/` on first run. The dataset's "today" is Monday 21 December 2026.
 
-## Tests
+```
+$ python3 ask.py "Which hubs are short of shippers tomorrow?"
+
+Thu Duc is short of shippers tomorrow.
+
+- **Short hubs**: Thu Duc (short by 7 shippers)
+- **Tight hubs**: Go Vap (below target by 3)
+- **No forecast**: Binh Thanh (no parcel forecast for 2026-12-22)
+- **Data note**: Binh Thanh has no forecast, so its need is not estimated.
+
+How this answer was made
+  1. staffing_gap(date='tomorrow', hub='all')
+     rows used: 107
+     cleaning rules behind these rows: H1, I1, U1, C1, C2, M1, N1, M2  (python3 ask.py --rules)
+  number check: 5 number(s) in the answer, all found in tool results
+  qwen3:8b · 2 model call(s) · 2,789 prompt + 115 output tokens · 11.9 s · trace 490ea212daba
+```
+
+More ways to run it:
 
 ```bash
-python3 -m unittest discover -s tests            # no model needed
+python3 ask.py                                   # interactive, understands follow-ups
+python3 ask.py --sql "What was our failed-delivery rate last week?"   # show the SQL behind each number
+python3 ask.py --trace last                      # replay the last question step by step
+python3 ask.py --rules                           # the 16 data-cleaning rules
+python3 -m hubops.clean                          # rebuild the database and print the cleaning log
+python3 data/generate.py                         # regenerate the synthetic data (seeded, same output)
+HUBOPS_MODEL=qwen3.8:27b python3 ask.py "..."    # any Ollama model with tool calling
 ```
 
-The data generator (`data/generate.py`) writes an answer key from the true events before it damages the exports. The tests check that the cleaning and the SQL tools recover the same numbers from the damaged files, and run the agent loop against a scripted fake model.
+## Check that it works
 
-## Layout
+```bash
+python3 -m unittest discover -s tests            # 23 tests, a few seconds, no model needed
+python3 eval/run_eval.py                         # golden set, 29 questions, about 3 min with qwen3:8b
+python3 eval/run_eval.py --set holdout           # 12 questions never used for tuning
+python3 eval/run_eval.py --model qwen3.8:27b     # compare models
+```
+
+- **The unit tests** check that cleaning and tools recover the truth: the data generator writes an answer key from the true events before damaging them, and the SQL tools must reach the same numbers from the damaged exports.
+- **The eval** checks the model layer: right tool, right arguments, the expected numbers in the answer, a refusal when the data cannot answer, and every number traceable. Results, with every answer and its full trace, are in [eval/results/](eval/results/).
+
+Latest results (Apple M4 Pro laptop, 48 GB):
+
+| Model | Golden set (29) | Holdout (12, never tuned on) | Untraceable numbers shown to the user | Median time per answer | Download |
+|---|---|---|---|---|---|
+| qwen3:8b (default) | 28/29 (97%) | 10/12 (83%) | 0 | 5 s | 5.2 GB |
+| qwen3.8:27b | 28/29 (97%) | 12/12 (100%) | 0 | 13 s | 19 GB |
+
+The bigger model generalises better; the smaller one is 2.5 times faster and is the default so the demo runs on a laptop. How the score went from 76% to 97%, and what each failure taught, is in [docs/DESIGN.md](docs/DESIGN.md#what-the-eval-found-and-what-changed).
+
+## How it works
+
+```mermaid
+flowchart LR
+    Raw["Raw exports<br/>scans, HR, roster, forecast"] --> Clean["clean.py<br/>16 rules: flag, never guess"] --> DB[("SQLite")]
+    Q([Question]) --> LLM["Local LLM<br/>(Ollama)"]
+    LLM -->|tool call| Tools["4 fixed, tested queries<br/>+ handbook"] --> DB
+    Tools -->|numbers, pre-computed| LLM
+    LLM --> Check{"Number check:<br/>every number<br/>in a tool result?"}
+    Check -->|yes| A([Answer + trace])
+    Check -->|"no: one rewrite,<br/>then blocked"| LLM
+```
+
+- **The model chooses, code computes.** The model picks a tool and its arguments. Every number, including differences and dates like "last week", comes from SQL. The model never does arithmetic.
+- **Fixed tools, not text-to-SQL.** Four read-only queries, tested against the answer key. A bad argument comes back as an error the model can fix.
+- **Number check.** Every number in an answer must appear in a tool result. If one doesn't, the model gets one rewrite; if it still fails, the answer is blocked instead of shown.
+- **Traces and logs.** Each question writes a trace to `traces/` with every model call (latency, tokens), every tool call (arguments, result, SQL, cleaning rules), the number check and the prompt version. Each step also writes a log line to `logs/hubops.log`. A sample is in [docs/sample_trace.txt](docs/sample_trace.txt).
+
+## Repo layout
 
 ```
-ask.py                command line
-hubops/clean.py       raw exports -> SQLite, cleaning rules, cleaning log
-hubops/tools.py       the 4 tools and the schemas the model sees
-hubops/agent.py       the agent loop and the number check
-data/generate.py      synthetic data generator (fixed seed) and answer key
-data/raw/             the damaged exports the agent reads
-data/docs/            the (fictional) hub operations handbook
-tests/                unit tests
+ask.py                    command line: ask, show SQL, replay traces
+hubops/clean.py           raw exports -> SQLite, 16 cleaning rules, cleaning log
+hubops/tools.py           the 4 tools and the schemas the model sees
+hubops/agent.py           the agent loop, guardrails, number check, tracing
+data/generate.py          synthetic data generator (fixed seed) and answer key
+data/raw/                 the damaged exports the agent reads
+data/docs/                the (fictional) hub operations handbook
+eval/golden.jsonl         29 questions used while building
+eval/holdout.jsonl        12 questions never tuned on
+eval/run_eval.py          scores a model on a question set
+eval/results/             latest results per model, and earlier runs in history/
+tests/                    unit tests (data, tools, agent loop with a fake model)
+docs/DESIGN.md            architecture, data handling, checks, eval history, limits
 ```
+
+## Limits
+
+Synthetic data; assumed staffing standard; four tools, so other questions get a refusal; follow-ups remember only the last 3 turns; a small eval written by one person. Details are in [docs/DESIGN.md](docs/DESIGN.md#8-limits-and-next-steps).
