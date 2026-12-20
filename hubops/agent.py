@@ -35,6 +35,7 @@ from .clean import ROOT, connect
 MODEL = os.environ.get("HUBOPS_MODEL", "qwen3:8b")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 TRACE_DIR = Path(os.environ.get("HUBOPS_TRACE_DIR", ROOT / "traces"))
+FEEDBACK_FILE = Path(os.environ.get("HUBOPS_FEEDBACK", ROOT / "feedback" / "feedback.jsonl"))
 TEMPERATURE = float(os.environ.get("HUBOPS_TEMPERATURE", "0"))  # 0: repeatable runs; the eval can raise it
 MAX_STEPS = 6
 log = logging.getLogger("hubops")
@@ -220,3 +221,19 @@ def find_trace(trace_id: str) -> Optional[dict]:
             return t
     return None
 
+
+def record_feedback(trace_id: str, verdict: str, note: str = "") -> dict:
+    """A hub manager marks an answer right or wrong. Wrong answers are reviewed and become golden items or
+    rule fixes, re-checked by the eval before release: nothing changes the prompt or the rules by itself."""
+    if verdict not in ("right", "wrong"):
+        raise ValueError("verdict must be 'right' or 'wrong'")
+    t = find_trace(trace_id)
+    if not t:
+        raise ValueError(f"no trace {trace_id!r} in {TRACE_DIR}")
+    entry = {"time": dt.datetime.now().isoformat(timespec="seconds"), "trace_id": t["trace_id"], "verdict": verdict,
+             "note": note, "question": t["question"], "answer": t["answer"], "model": t["model"],
+             "prompt_version": t["prompt_version"], "tools": [c["tool"] for c in t["tool_calls"]]}
+    FEEDBACK_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with open(FEEDBACK_FILE, "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    return entry

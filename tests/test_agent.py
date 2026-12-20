@@ -1,5 +1,7 @@
 """The agent loop and the number check, with a scripted fake model (no Ollama needed)."""
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -108,6 +110,21 @@ class AgentLoop(unittest.TestCase):
         chat = scripted({"content": "ok"})
         agent.ask("q", chat=chat, db=self.db, save_trace=False, playbooks=False)
         self.assertNotIn("run_playbook", [t["function"]["name"] for t in chat.sent[0]["tools"]])
+
+    def test_feedback_is_saved_with_its_trace(self):
+        with tempfile.TemporaryDirectory() as d:
+            old = agent.TRACE_DIR, agent.FEEDBACK_FILE
+            agent.TRACE_DIR, agent.FEEDBACK_FILE = Path(d), Path(d) / "feedback.jsonl"
+            try:
+                agent.ask("q", chat=scripted({"content": "ok"}), db=self.db)
+                agent.record_feedback("last", "wrong", "should be 23")
+                saved = json.loads(agent.FEEDBACK_FILE.read_text(encoding="utf-8"))
+                self.assertEqual((saved["verdict"], saved["note"], saved["question"]), ("wrong", "should be 23", "q"))
+                with self.assertRaises(ValueError):
+                    agent.record_feedback("last", "meh")
+            finally:
+                agent.TRACE_DIR, agent.FEEDBACK_FILE = old
+
 
 class NumberCheck(unittest.TestCase):
     results = [{"attempts": 23781, "failed_rate_pct": 12.3, "period": "last week (2026-12-14 to 2026-12-20)"}]

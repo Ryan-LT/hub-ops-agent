@@ -4,6 +4,7 @@
   python3 ask.py --sql "What was our failed-delivery rate last week?"
   python3 ask.py --trace last        # replay the full trace of the last question
   python3 ask.py --rules             # the data-cleaning rules
+  python3 ask.py --feedback last wrong "Thu Duc needs 23, not 26"   # mark an answer for review
   python3 ask.py                     # interactive
 """
 import argparse
@@ -12,7 +13,7 @@ import logging
 import sys
 import textwrap
 
-from hubops.agent import MODEL, ask, find_trace
+from hubops.agent import FEEDBACK_FILE, MODEL, ask, find_trace, record_feedback
 from hubops.clean import ROOT, RULES
 
 
@@ -81,11 +82,19 @@ def main() -> None:
     p.add_argument("--trace", metavar="ID", help="print a saved trace step by step ('last' for the latest)")
     p.add_argument("--rules", action="store_true", help="print the data-cleaning rules and exit")
     p.add_argument("-v", "--verbose", action="store_true", help="also print the log to stderr")
+    p.add_argument("--feedback", nargs="+", metavar="ARG",
+                   help="mark an answer: --feedback TRACE_ID|last right|wrong [note]")
     a = p.parse_args()
     setup_logging(a.verbose)
     if a.rules:
         for rule, (src, desc) in RULES.items():
             print(f"{rule:3} {src:13} {desc}")
+        return
+    if a.feedback:
+        if len(a.feedback) < 2:
+            p.error("--feedback needs a trace id ('last') and right|wrong")
+        e = record_feedback(a.feedback[0], a.feedback[1], " ".join(a.feedback[2:]))
+        print(f"saved: {e['verdict']} for trace {e['trace_id']} ({e['question']!r}) in {FEEDBACK_FILE}")
         return
     if a.trace:
         t = find_trace(a.trace)
