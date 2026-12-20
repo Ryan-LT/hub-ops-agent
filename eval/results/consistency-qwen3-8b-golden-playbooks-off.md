@@ -1,6 +1,6 @@
 # Eval: qwen3:8b on the golden set, 10 runs
 
-Golden set: 4 questions (4 answerable, 0 where the right answer is to refuse). Prompt version `c42a1b79`, data date 2026-12-21, temperature 0.6, playbooks off.
+Golden set: 4 questions (4 answerable, 0 where the right answer is to refuse). Prompt version `12f3477c`, data date 2026-12-21, temperature 0.6, playbooks off.
 
 | Metric | Result |
 |---|---|
@@ -12,13 +12,13 @@ Golden set: 4 questions (4 answerable, 0 where the right answer is to refuse). P
 | Every number grounded in a tool result | 40/40 (100%) |
 | Answers blocked by the number check (shown as 'can't verify') | 0 |
 | Consistency (same verdict on every run) | 100% |
-| Latency, median / slowest | 6.7 s / 9.6 s |
+| Latency, median / slowest | 6.0 s / 7.0 s |
 | Model calls per question, average | 2.2 |
-| Tokens per question, average | 2,961 |
+| Tokens per question, average | 2,970 |
 
 | Id | Runs passed | Consistency | Median seconds | Misses (runs) |
 |---|---|---|---|---|
-| DX1 | 0/10 | 100% | 8.1 | facts.short_by=7 |
-| DX2 | 0/10 | 100% | 7.8 | =15:00|=15h|=3 pm|=3pm |
-| DX3 | 0/10 | 100% | 6.7 | facts.short_by=7 |
-| DX4 | 0/10 | 100% | 4.6 | facts.rate=12.2; facts.no_reason_pct=6.9; facts.below_target_by=3 |
+| DX1 | 0/10 | 100% | 6.0 | facts.short_by=7 |
+| DX2 | 0/10 | 100% | 6.2 | =15:00|=15h|=3 pm|=3pm |
+| DX3 | 0/10 | 100% | 6.3 | facts.short_by=7 |
+| DX4 | 0/10 | 100% | 4.0 | facts.rate=12.2; facts.no_reason_pct=6.9; facts.below_target_by=3 |
