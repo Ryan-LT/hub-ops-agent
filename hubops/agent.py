@@ -64,8 +64,16 @@ Rules:
 FIND = """Match the question to one of these expert playbooks, or to none.
 {playbooks}
 
-Choose a playbook only when the question asks why a hub's results changed, what is wrong at a hub,
-or which hub needs attention first. A question about one figure, a rule, a definition or a forecast is "none".
+Choose a playbook only when the question asks WHY a hub's results changed, what is WRONG at a hub,
+or which hub needs attention FIRST. Everything else is "none": one figure, how much something changed,
+which hub is highest or lowest on one measure, a rule, a definition, a forecast.
+Examples:
+- "Why is District 7 doing worse than last month?" -> diagnose_hub, District 7
+- "Anything at Binh Thanh I should worry about?" -> diagnose_hub, Binh Thanh
+- "Where should I start this week?" -> monday_review
+- "By how much did District 7's rate move?" -> none
+- "Which hub has the lowest rate?" -> none
+- "Is Binh Thanh short of shippers tomorrow?" -> none
 Hubs: District 7, Thu Duc, Binh Thanh, Go Vap.
 Reply with JSON only: {{"playbook": "<name or none>", "hub": "<hub name, or null>"}}"""
 BASIC_TOOLS = [s for s in tools.TOOL_SCHEMAS if s["function"]["name"] != "run_playbook"]  # code runs playbooks
