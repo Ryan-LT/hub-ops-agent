@@ -12,6 +12,8 @@ A hub manager's Monday, in English or Vietnamese:
 2. **Do we have enough shippers tomorrow?** Which hubs are short, tight or fine, and by how many.
 3. **Why do we keep running short?** Are new shippers leaving in their first 30 days, and what do our onboarding rules say?
 
+And the questions that join them: **"Why did Thu Duc's rate go up?"** or **"Which hub needs me first this week?"** An expert playbook answers those the way an experienced hub manager would: Thu Duc failed 18.9% of attempts (target 10%) because its shippers ran out of time (31.1% → 44.7% of failures), because it is 7 shippers short tomorrow, because 57.1% of its new shippers leave within 30 days. Next step, from the handbook: request pool shippers by 15:00 today.
+
 The data has real problems, and the agent deals with them. The TMS re-uploads scans, dates come in two formats, failure reasons are free text in three styles, the hand-typed roster lists people HR says have left, and one hub's forecast is missing. That last one gets "I can't size Binh Thanh: no forecast", never a guess.
 
 ## Run the demo
@@ -51,6 +53,8 @@ python3 ask.py                                   # interactive, understands foll
 python3 ask.py --sql "What was our failed-delivery rate last week?"   # show the SQL behind each number
 python3 ask.py --trace last                      # replay the last question step by step
 python3 ask.py --rules                           # the 16 data-cleaning rules
+python3 ask.py "Which hub needs my attention first this week?"       # expert playbook: all hubs, ranked
+python3 ask.py --feedback last wrong "Thu Duc needs 23, not 26"      # mark an answer for review
 python3 -m hubops.clean                          # rebuild the database and print the cleaning log
 python3 data/generate.py                         # regenerate the synthetic data (seeded, same output)
 HUBOPS_MODEL=qwen3.8:27b python3 ask.py "..."    # any Ollama model with tool calling
@@ -59,10 +63,11 @@ HUBOPS_MODEL=qwen3.8:27b python3 ask.py "..."    # any Ollama model with tool ca
 ## Check that it works
 
 ```bash
-python3 -m unittest discover -s tests            # 23 tests, a few seconds, no model needed
-python3 eval/run_eval.py                         # golden set, 29 questions, about 3 min with qwen3:8b
-python3 eval/run_eval.py --set holdout           # 12 questions never used for tuning
+python3 -m unittest discover -s tests            # 37 tests, a few seconds, no model needed
+python3 eval/run_eval.py                         # golden set, 33 questions, about 4 min with qwen3:8b
+python3 eval/run_eval.py --set holdout           # 14 questions never used for tuning
 python3 eval/run_eval.py --model qwen3.8:27b     # compare models
+python3 eval/run_eval.py --only DX1,DX2,DX3,DX4 --runs 10 --temperature 0.6 [--no-playbooks]   # consistency
 ```
 
 - **The unit tests** check that cleaning and tools recover the truth: the data generator writes an answer key from the true events before damaging them, and the SQL tools must reach the same numbers from the damaged exports.
@@ -70,19 +75,22 @@ python3 eval/run_eval.py --model qwen3.8:27b     # compare models
 
 Latest results (Apple M4 Pro laptop, 48 GB):
 
-| Model | Golden set (29) | Holdout (12, never tuned on) | Untraceable numbers shown to the user | Median time per answer | Download |
+| Model | Golden set (33) | Holdout (14, not tuned on) | Untraceable numbers shown to the user | Median time per answer | Download |
 |---|---|---|---|---|---|
-| qwen3:8b (default) | 28/29 (97%) | 10/12 (83%) | 0 | 5 s | 5.2 GB |
-| qwen3.8:27b | 28/29 (97%) | 12/12 (100%) | 0 | 13 s | 19 GB |
+| qwen3:8b (default) | 32/33 (97%) | 12/14 (86%) | 0 | 5 s | 5.2 GB |
+| qwen3.8:27b | 31/33 (94%) | 14/14 (100%) | 0 | 14 s | 19 GB |
 
-The bigger model generalises better; the smaller one is 2.5 times faster and is the default so the demo runs on a laptop. How the score went from 76% to 97%, and what each failure taught, is in [docs/DESIGN.md](docs/DESIGN.md#what-the-eval-found-and-what-changed).
+On the six multi-step "why" questions, run 10 times each at temperature 0.6, qwen3:8b passes **59 of 60 runs with the expert playbooks and 9 of 60 without them**. The bigger model does better on the holdout; the smaller one is 2.5 times faster and is the default so the demo runs on a laptop. How the score went from 76% to 97%, and what each failure taught, is in [docs/DESIGN.md](docs/DESIGN.md#what-the-eval-found-and-what-changed).
 
 ## How it works
 
 ```mermaid
 flowchart LR
     Raw["Raw exports<br/>scans, HR, roster, forecast"] --> Clean["clean.py<br/>16 rules: flag, never guess"] --> DB[("SQLite")]
-    Q([Question]) --> LLM["Local LLM<br/>(Ollama)"]
+    Q([Question]) --> Find{"Does an expert<br/>playbook fit?"}
+    Find -->|yes| PB["Expert playbooks<br/>knowledge/ rules + plans"] --> Tools
+    PB -->|findings| LLM
+    Find -->|no| LLM["Local LLM<br/>(Ollama)"]
     LLM -->|tool call| Tools["4 fixed, tested queries<br/>+ handbook"] --> DB
     Tools -->|numbers, pre-computed| LLM
     LLM --> Check{"Number check:<br/>every number<br/>in a tool result?"}
@@ -92,27 +100,31 @@ flowchart LR
 
 - **The model chooses, code computes.** The model picks a tool and its arguments. Every number, including differences and dates like "last week", comes from SQL. The model never does arithmetic.
 - **Fixed tools, not text-to-SQL.** Four read-only queries, tested against the answer key. A bad argument comes back as an error the model can fix.
+- **Expert knowledge as data.** [knowledge/](knowledge/) holds 9 rules an experienced hub manager applies (each with the expert's words, a check code evaluates, the next step and its source) and 2 playbooks that say which tools to run in which order. Code applies them, so a why-question gets the same diagnosis on every run. A short first step picks the playbook, so the extra option does not distract the model on simple questions. The structure follows Aitomatic's DANA architecture ([docs/DESIGN.md](docs/DESIGN.md#9-how-this-maps-to-aitomatics-dana)).
 - **Number check.** Every number in an answer must appear in a tool result. If one doesn't, the model gets one rewrite; if it still fails, the answer is blocked instead of shown.
+- **Feedback.** `--feedback` marks an answer right or wrong, saved with its trace id and prompt version. Wrong answers become golden items or rule fixes, re-checked by the eval before release: nothing changes itself.
 - **Traces and logs.** Each question writes a trace to `traces/` with every model call (latency, tokens), every tool call (arguments, result, SQL, cleaning rules), the number check and the prompt version. Each step also writes a log line to `logs/hubops.log`. A sample is in [docs/sample_trace.txt](docs/sample_trace.txt).
 
 ## Repo layout
 
 ```
-ask.py                    command line: ask, show SQL, replay traces
+ask.py                    command line: ask, show SQL, replay traces, feedback
 hubops/clean.py           raw exports -> SQLite, 16 cleaning rules, cleaning log
-hubops/tools.py           the 4 tools and the schemas the model sees
-hubops/agent.py           the agent loop, guardrails, number check, tracing
+hubops/tools.py           the 4 query tools, run_playbook, and the schemas the model sees
+hubops/playbooks.py       runs an expert playbook: tool steps, facts, rules, ranking
+hubops/agent.py           the playbook step, the agent loop, guardrails, number check, tracing, feedback
+knowledge/                expert rules and playbooks, as data an ops expert can edit
 data/generate.py          synthetic data generator (fixed seed) and answer key
 data/raw/                 the damaged exports the agent reads
 data/docs/                the (fictional) hub operations handbook
-eval/golden.jsonl         29 questions used while building
-eval/holdout.jsonl        12 questions never tuned on
-eval/run_eval.py          scores a model on a question set
-eval/results/             latest results per model, and earlier runs in history/
-tests/                    unit tests (data, tools, agent loop with a fake model)
+eval/golden.jsonl         33 questions used while building
+eval/holdout.jsonl        14 questions not tuned on
+eval/run_eval.py          scores a model on a question set; repeated runs measure consistency
+eval/results/             latest results per model, the consistency experiment, earlier runs in history/
+tests/                    unit tests (data, tools, playbooks, agent loop with a fake model)
 docs/DESIGN.md            architecture, data handling, checks, eval history, limits
 ```
 
 ## Limits
 
-Synthetic data; assumed staffing standard; four tools, so other questions get a refusal; follow-ups remember only the last 3 turns; a small eval written by one person. Details are in [docs/DESIGN.md](docs/DESIGN.md#8-limits-and-next-steps).
+Synthetic data; assumed staffing standard; two expert thresholds are my assumptions to confirm with hub managers; four query tools, so other questions get a refusal; follow-ups remember only the last 3 turns; a small eval written by one person. Details are in [docs/DESIGN.md](docs/DESIGN.md#8-limits-and-next-steps).

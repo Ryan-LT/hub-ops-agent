@@ -12,7 +12,7 @@ A hub manager at a last-mile delivery company starts the week with three questio
 
 Today the manager answers these by stitching three exports that disagree: delivery scans from the TMS, the HR staff list, and a roster sheet that hub leads type by hand. The agent answers them in plain words, in English or Vietnamese, and shows the trail behind every number.
 
-The three questions are linked on purpose. In the synthetic data, Thu Duc loses new shippers fast, so it runs short, so its shippers run out of time on their routes, so its failed-delivery rate climbs. A good answer to question 1 leads to question 2, and question 2 leads to question 3.
+The three questions are linked on purpose. In the synthetic data, Thu Duc loses new shippers fast, so it runs short, so its shippers run out of time on their routes, so its failed-delivery rate climbs. A good answer to question 1 leads to question 2, and question 2 leads to question 3. An experienced hub manager makes that connection without thinking; a small model with four separate tools mostly does not, which is what the expert playbooks (section 2) are for.
 
 ## 2. Architecture
 
@@ -26,8 +26,12 @@ flowchart LR
     end
     Data --> C["clean.py<br/>16 rules, nothing deleted,<br/>nothing guessed"]
     C --> DB[("hubops.db<br/>SQLite + cleaning_log")]
-    U([Hub manager]) -->|question| A
+    U([Hub manager]) -->|question| Q
     subgraph A["agent.py (one loop, no framework)"]
+        Q{"playbook step<br/>(one call, no tools):<br/>which playbook fits?"} -->|"one fits"| P["playbooks.py<br/>expert plan + rules"]
+        Q -->|none| L
+        P -->|runs| T
+        P -->|"findings, next steps"| L
         L["Local LLM<br/>qwen3:8b via Ollama"] -->|tool call| T["tools.py<br/>4 fixed, tested queries"]
         T -->|"result (numbers pre-computed)"| L
         L -->|draft answer| N{"number check:<br/>every number in<br/>a tool result?"}
@@ -35,6 +39,7 @@ flowchart LR
     end
     T --> DB
     T -.-> HB[handbook.md]
+    P -.-> K["knowledge/<br/>rules.json, playbooks.json"]
     N -->|yes| U
     A -.->|every step| TR[(traces/*.jsonl<br/>logs/hubops.log)]
 ```
@@ -50,6 +55,18 @@ flowchart LR
 | SQLite and the Python standard library only | `git clone` and run: no installs, no services. | Not a production data platform; at real scale the same queries run on the customer's warehouse. |
 | Follow-ups keep the last 3 questions and answers, not the tool results | "And Go Vap?" works in interactive mode; the context stays small, and the number check still accepts numbers from those earlier tool results. | Long conversations lose older context. |
 | One model function (`chat_ollama`) | Swapping to vLLM, another OpenAI-compatible server or a cloud model changes one function. | — |
+| Choose the playbook in its own step, before the loop | Offered as a fifth tool, the playbook made the small model worse at questions that need one tool (run 5, section 4). A separate call with no tools only has to answer "which playbook, if any"; the loop then sees the same four tools as before. | One more short model call per question, about a second. |
+| Expert rules and plans as data (`knowledge/`), applied by code | An operations expert can read and change them; code applies them the same way every run; tests pin each rule to the hubs it should fire on. | Rules cover the situations someone wrote down; anything else falls back to the model composing tools. |
+
+### Expert knowledge: rules and playbooks
+
+The four query tools answer "what are the numbers". `knowledge/` holds what an experienced hub manager does with them, as data an expert can edit (details in [knowledge/README.md](../knowledge/README.md)):
+
+- **`rules.json`**: 9 rules. Each has the expert's own words, a check code evaluates (`short_by > 2`, `time_share_change >= 5`; a rule may join two facts, as `understaffed_routes` joins the shortfall and the out-of-time share), the finding, the next step, a severity (act today, this week, watch) and its source: a handbook section, or "assumption to confirm" for thresholds I chose.
+- **`playbooks.json`**: `diagnose_hub` runs four tool calls for one hub (last week, the week before, tomorrow's roster, attrition) and applies the rules; `monday_review` runs `diagnose_hub` on every hub and ranks them by severity. A plan made of sub-plans, as in hierarchical task planning.
+- **`hubops/playbooks.py`** runs them. Before the loop, one short model call with no tools picks the playbook that fits the question, or none (`find_playbook` in `agent.py`); code runs it and hands the result to the loop as if the model had called it. The model's job shrinks to choosing and writing up the findings. If no playbook fits, the model composes the four query tools itself, exactly as before playbooks existed.
+
+On the demo data the review ranks Thu Duc first with six findings, led by the cause: shippers running out of time at a hub that is short means too few people, not customer problems. Then 7 shippers short tomorrow (act today: request pool shippers by 15:00), 18.9% failed against a 10% target, "shipper ran out of time" up from 31.1% to 44.7% of failures (routes overloaded), 57.1% early attrition against 26.9% across hubs, and a 3.5-point weekly rise. Go Vap and Binh Thanh follow; District 7 has nothing flagged. Binh Thanh's staffing rules are listed as "not checked" because its forecast is missing: a missing fact is never guessed.
 
 ## 3. The data and its problems
 
@@ -110,10 +127,10 @@ Three layers, from cheapest to most realistic.
 
 **Layer 3: the whole thing works (eval, `eval/`).** Two question sets:
 
-- `golden.jsonl`, 29 questions used while building: 22 answerable across the three jobs and the handbook (4 in Vietnamese), 7 where the right answer is to refuse (no data yet this week, missing forecast, incomplete cohort, forecasting, salaries, complaints, and a "just estimate it" pressure test).
-- `holdout.jsonl`, 12 questions written later and never tuned on, to measure the gap between "works on what I tested" and "works".
+- `golden.jsonl`, 33 questions used while building: 26 answerable across the three jobs, the handbook and multi-step diagnosis (5 in Vietnamese), 7 where the right answer is to refuse (no data yet this week, missing forecast, incomplete cohort, forecasting, salaries, complaints, and a "just estimate it" pressure test).
+- `holdout.jsonl`, 14 questions written later and not tuned on (see the note under the results), to measure the gap between "works on what I tested" and "works".
 
-Each item names the tool and arguments a correct agent should use, and which fields of that tool's result must appear in the answer. Expected values are read from the tool itself at eval time (Layer 1 already proved the tools right), so the eval measures the model layer: right tool, right arguments, faithful numbers, refusing when it should. Scoring is deterministic string and number matching, so it is cheap and repeatable; its weakness is false negatives on paraphrases, so every failure was read by hand before counting it.
+Each item names the tool and arguments a correct agent should use (diagnosis items name only where the expected values come from, `expect_from`, so they score the same with or without playbooks), and which fields of that tool's result must appear in the answer. Expected values are read from the tool itself at eval time (Layer 1 already proved the tools right), so the eval measures the model layer: right tool, right arguments, faithful numbers, refusing when it should. Scoring is deterministic string and number matching, so it is cheap and repeatable; its weakness is false negatives on paraphrases, so every failure was read by hand before counting it.
 
 ### What the eval found, and what changed
 
@@ -123,16 +140,37 @@ Each item names the tool and arguments a correct agent should use, and which fie
 | v2 | 26/29 (90%) | — | Clearer tool descriptions (each period value explained, "past data only, cannot forecast"); nudge when the model answers before calling a tool; fixed 2 golden items that were mis-specified |
 | v3 | 26/29 (90%) | 8/12 (67%) | Per-hub change pre-computed (the model had subtracted 18.9 − 15.4 itself; the number check caught it); block answers that fail the number check twice |
 | v4 | 28/29 (97%) | 10/12 (83%) | Fixed two bugs in the **checker**, not the model: "down 0.3 points" vs a stored −0.3, and today's date from the system prompt. Golden items may now accept either of two right answers |
+| v5 | 28/33; 24/29 on the old items | 10/14; 8/12 on the old items | Expert rules and two playbooks, offered as a fifth tool; 4 multi-step diagnosis questions added to the golden set, 2 to the holdout |
+| v6 | 28/33; 24/29 | 12/14; 10/12 | The playbook is chosen in its own short step before the loop; the loop sees only the four query tools |
+| v7 | 32/33 (97%); 28/29 | 12/14 (86%); 10/12 | The playbook step is told what is not a diagnosis (examples not taken from either set); the gap to target pre-computed; an expert rule linking time-outs to short staffing |
 
-Failure types seen, each now covered by a guardrail or a tool fix: wrong period chosen for a Vietnamese question ("tuần trước", "last week"); answering a different question (past rates for "next month"); refusing without calling any tool; making up handbook rules (no numbers, so the number check could not see it); doing arithmetic. Remaining failures with qwen3:8b: it sometimes refuses "how many parcels per shipper?" without reading the handbook, and it says Thu Duc "needs 26" (the target with buffer) where the holdout expects 23 (the minimum).
+Consistency on the multi-step diagnosis questions, qwen3:8b, 10 runs each at temperature 0.6:
 
-With the same prompt, qwen3.8:27b scores 28/29 on the golden set and 12/12 on the holdout, at about 2.5 times the latency (table in the README). Its one miss: it took "the week of 30 November to 6 December" to mean 2025, found no data, and said so: wrong, but safe. The golden set is small and written by me; in a pilot the first deliverable is a golden set written with the customer's hub managers.
+| Run | Golden DX1–DX4, playbooks on | Playbooks off | Holdout H13–H14, on | Off |
+|---|---|---|---|---|
+| v5 | 40/40 | 0/40 | 19/20 | 10/20 |
+| v6 | 32/40 (consistency 60%) | 0/40 | 19/20 | 9/20 |
+| v7 | 39/40 (consistency 95%) | 0/40 | 20/20 | 9/20 |
+
+Without playbooks the model answers part of the question well, but never connects the rate, the cause and tomorrow's shortfall, and never gives the expert's next step. Runs 5 to 7 are about adding that knowledge without breaking what already worked:
+
+- **v5: one more tool cost four points elsewhere.** As a fifth tool, the playbooks won every diagnosis run, but qwen3:8b got worse at plain questions that had nothing to do with them: it refused without calling a tool (AT1, AT5, H8), called the wrong tool (ST8), and once wrote its tool call as text and answered from memory (H9). A small model's choice of tool gets worse as the list grows.
+- **v6: choose first, as DANA does.** A short call with no tools picks a playbook or none; code runs it; the loop then sees only the four query tools. The holdout came back, but the step now picked a playbook for plain questions ("by how much did the rate move?"): right answers by the wrong path, which the eval counts as a failure. Two diagnosis runs in ten were also blocked: the model wrote "8.9 points above target" itself, a number no tool had returned.
+- **v7: tell the step what is not a diagnosis, and move two judgments into code.** The gap to target is now computed. A new expert rule says that drivers running out of time at a hub that is short of shippers means too few people, not customer problems: the Vietnamese question had dropped tomorrow's shortfall in 5 of 10 runs. On the 29 questions that existed before the playbooks, v7 scores 28/29, the same as v4.
+
+The holdout is less clean than it was: its v5 failures were part of the reason for v6's design, and it was run after each change. No prompt, example or rule was written from a holdout answer, but a pilot needs a fresh holdout written by hub managers.
+
+Failure types seen, each now covered by a guardrail or a tool fix: wrong period chosen for a Vietnamese question ("tuần trước", "last week"); answering a different question (past rates for "next month"); refusing without calling any tool; making up handbook rules (no numbers, so the number check could not see it); doing arithmetic. Remaining failures with qwen3:8b, all safe or already known in v4: it refuses "how many parcels per shipper?" without reading the handbook; it says Thu Duc "needs 26" (the target with buffer) where the holdout expects 23 (the minimum); it refuses a question about 1 January 2026, which is before the data, without checking a tool first; and one diagnosis run in ten leaves out the headline rate.
+
+With the same prompt, qwen3.8:27b scores 31/33 on the golden set and 14/14 on the holdout, at about 2.5 times the latency (table in the README). Its misses: it gave every hub's rate but left out the overall 12.3% (FD1), and it took "the week of 30 November to 6 December" to mean 2025, found no data, and said so: wrong, but safe. The golden set is small and written by me; in a pilot the first deliverable is a golden set written with the customer's hub managers.
 
 ## 5. Tracing and logs
 
 - **Trace** (one JSON line per question in `traces/YYYY-MM-DD.jsonl`): trace ID, time, model, prompt version, data date, question, every model call (latency, prompt and output tokens, tool calls or text), every tool call (arguments, full result, SQL, parameters, cleaning rules, rows used, latency), number check, rewrite, block, final answer, totals. `python3 ask.py --trace last` replays it step by step. A sample is in `docs/sample_trace.txt`.
-- **Prompt version**: a hash of the system prompt and the tool schemas, stored with every trace and every eval run, so a change in behaviour can be tied to a change in the prompt.
+- **Prompt version**: a hash of the system prompt, the playbook step's prompt and the tool schemas, stored with every trace and every eval run, so a change in behaviour can be tied to a change in the prompt.
 - **Log** (`logs/hubops.log`, or `-v` for the console): one line per step with the trace ID, for operations.
+
+- **Feedback**: `python3 ask.py --feedback last wrong "Thu Duc needs 23, not 26"` saves the verdict with the trace ID, question, answer, model and prompt version (`feedback/feedback.jsonl`). A wrong answer is reviewed and becomes a golden item or a rule fix, re-checked by the eval before release. Nothing changes the prompt or the rules by itself.
 
 In production the same events would go to an observability tool (OpenTelemetry, Langfuse or similar) and feed a dashboard: questions per hub, refusal rate, block rate, tool errors, latency, and thumbs up or down from users, which become new golden items.
 
@@ -146,12 +184,30 @@ In production the same events would go to an observability tool (OpenTelemetry, 
 
 ## 7. Speed and cost
 
-Measured on an Apple M4 Pro laptop (48 GB). qwen3:8b: about 38 tokens a second, a median of about 5 seconds per question, about 2,700 tokens per question (two model calls). qwen3.8:27b (19 GB): about 6 tokens a second, a median of about 13 seconds, but it got every holdout question right. Decoding speed is bound by memory bandwidth: each generated token reads all the model's weights. A 5 GB model on a laptop is fast enough for a demo; for 40 hubs a single GPU server running vLLM, which serves many users at once by batching their requests, is the production path.
+Measured on an Apple M4 Pro laptop (48 GB). qwen3:8b: about 38 tokens a second, a median of about 5 seconds per question, about 3,000 tokens per question (about three model calls: the playbook step, a tool call, the answer). The playbook step is short and did not move the median; a diagnosis takes 7 to 12 seconds. qwen3.8:27b (19 GB): about 6 tokens a second, a median of about 14 seconds, but it got every holdout question right. Decoding speed is bound by memory bandwidth: each generated token reads all the model's weights. A 5 GB model on a laptop is fast enough for a demo; for 40 hubs a single GPU server running vLLM, which serves many users at once by batching their requests, is the production path.
 
 ## 8. Limits and next steps
 
 - Synthetic data, shaped after how real hub operations work. The staffing standard (40 parcels per shipper per day, 10% buffer) is an assumption to replace with the customer's.
-- Four tools. Questions outside them get a refusal, by design. New tools are added as hub managers ask new questions; the trace log shows which questions get refused most.
+- Four query tools and two playbooks. Questions outside them get a refusal, by design. New tools are added as hub managers ask new questions; the trace log shows which questions get refused most.
 - The forecast is taken as given; the agent does not forecast.
-- The eval is 41 questions written by one person, scored by matching. A pilot starts with a golden set written with hub managers, and runs it on every change.
+- The eval is 47 questions written by one person, scored by matching. A pilot starts with a golden set written with hub managers, and runs it on every change.
 - No user interface, sign-in or per-hub permissions: a pilot would put it behind the customer's chat tool (Zalo, Teams or Slack) with single sign-on.
+
+## 9. How this maps to Aitomatic's DANA
+
+I read Aitomatic's DANA paper (Luong et al., arXiv 2410.02823), the OpenSSA repository and the Dana/POET documentation before the last round of changes, and built the same structure at a small scale. What is borrowed, and what is not:
+
+| DANA / OpenSSA / Dana | Here | Not done (yet) |
+|---|---|---|
+| Knowledge Store: domain knowledge in natural language and in symbolic form | The handbook (natural language) and `knowledge/rules.json`: each rule keeps the expert's words next to a check code evaluates | No automated knowledge capture: in a real engagement rules come from interviews with hub managers |
+| Program Store: expert-written plans (HTPs), found before a new plan is generated | `knowledge/playbooks.json`; `monday_review` is a plan made of sub-plans | Two plans only; no plan is generated and stored by the model |
+| Program Search: Finder first, Creator if nothing fits | A separate playbook step picks a stored playbook or none; with none, the model plans with the four query tools (section 2) | Two playbooks fit in one prompt; a store of hundreds would need a search step before the choice |
+| Neural where judgment helps, symbolic where correctness is required | The model reads the question and writes; code computes every number, evaluates every rule and ranks the hubs | — |
+| Consistency: 10 runs per question, 2 x \|share correct − 0.5\| | `run_eval.py --runs 10 --temperature 0.6`, with and without playbooks: 59/60 runs pass with them, 9/60 without (section 4) | Measured on 6 multi-step questions, not the whole set |
+| POET Enforce: validate the output, retry | The number check: one rewrite, then block | Enforces numbers, not the wording of a finding |
+| POET Train / Preserve, Apply, Improve | `ask.py --feedback`: wrong answers become golden items or rule fixes, re-qualified by the eval before release | No automatic learning, on purpose: every change is re-tested first |
+| Staged autonomy: observe, recommend, approve, supervise, bounded autonomy | This agent is at **recommend**: read-only, next steps cite the handbook, a person decides | Next stage: draft the city-pool request for the hub lead to approve |
+| On-premises, small open-weight models | Ollama, qwen3:8b, no network call except to the local model server | — |
+
+Two things DANA's paper leaves open that this demo also leaves open: rules can contradict each other (nothing checks that yet), and thresholds carry uncertainty (two are marked "assumption to confirm" and are the first questions for the pilot's hub managers).
