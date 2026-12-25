@@ -4,12 +4,14 @@ The answer key is computed in data/generate.py with plain Python, from the true
 events before they were damaged; the tools compute the same numbers with SQL
 from the damaged exports. Two independent paths, one answer.
 """
+import datetime as dt
 import json
 import sqlite3
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -159,6 +161,17 @@ class DataAndTools(unittest.TestCase):
         by_hub = {h["hub"]: (h["hired"], h["left_within_30d"]) for h in r["by_hub_recent"]["hubs"]}
         self.assertEqual(by_hub, {NAME[i]: (v["hired"], v["left_within_30d"])
                                   for i, v in k["by_hub_since_2026_09"].items()})
+
+    def test_attrition_at_one_hub_warns_that_the_numbers_are_small(self):
+        notes = " ".join(tools.run_tool("early_attrition", {"hub": "Binh Thanh"}, self.db)[0]["data_notes"])
+        self.assertIn("Small numbers: Binh Thanh hires", notes)
+        self.assertNotIn("Small numbers", str(tools.run_tool("early_attrition", {}, self.db)[0]))
+
+    def test_attrition_with_too_few_months_says_so(self):
+        for day in ("2026-06-20", "2026-07-10", "2026-08-05"):
+            with mock.patch.object(tools, "TODAY", dt.date.fromisoformat(day)):
+                r = tools.run_tool("early_attrition", {}, self.db)[0]
+            self.assertTrue("No trend yet" in r.get("note", "") or len([c for c in r["cohorts"] if c["complete"]]) > 1, (day, r))
 
     def test_handbook_matches_the_constants_in_code(self):
         text = tools.handbook_sections()

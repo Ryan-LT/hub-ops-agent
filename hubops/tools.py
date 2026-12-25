@@ -233,7 +233,7 @@ AT_ALL_HIRES = """SELECT substr(start_date, 1, 7) AS cohort, COUNT(*) AS n FROM 
 WHERE start_date >= :since AND (:hub IS NULL OR home_hub = :hub) GROUP BY cohort"""
 AT_BY_HUB = f"""SELECT home_hub, COUNT(*) AS hired, SUM({LEFT_30D}) AS left_30d
 FROM shippers WHERE start_date BETWEEN :recent_from AND :measurable_until GROUP BY home_hub"""
-AT_NO_START = "SELECT COUNT(*) FROM shippers WHERE start_date IS NULL"
+AT_NO_START = "SELECT COUNT(*) FROM shippers WHERE start_date IS NULL AND (:hub IS NULL OR home_hub = :hub)"
 
 
 def early_attrition(db: sqlite3.Connection, hub: Optional[str] = None) -> tuple:
@@ -252,8 +252,11 @@ def early_attrition(db: sqlite3.Connection, hub: Optional[str] = None) -> tuple:
                          f"{all_hires[r['cohort']]}); do not use for the trend")
         cohorts.append(c)
     done = [c for c in cohorts if c["complete"]]
+    if len(done) < 2:
+        return {"hub": HUB_NAMES[hid] if hid else "all hubs",
+                "note": f"No trend yet: it needs two hiring months in which everyone has had 30 days. Hires are counted from {COHORTS_FROM}."}, trace
     change = round(done[-1]["rate_pct"] - done[0]["rate_pct"], 1)
-    recent_from = dt.date.fromisoformat(cohorts[-3]["month"] + "-01")  # last 3 hiring months with data
+    recent_from = dt.date.fromisoformat(cohorts[-3:][0]["month"] + "-01")  # last 3 hiring months with data
     params["recent_from"] = recent_from.isoformat()
     by_hub = sorted(({"hub": HUB_NAMES[r["home_hub"]], "hired": r["hired"], "left_within_30d": r["left_30d"],
                       "rate_pct": pct(r["left_30d"], r["hired"])} for r in db.execute(AT_BY_HUB, params)),
@@ -268,8 +271,11 @@ def early_attrition(db: sqlite3.Connection, hub: Optional[str] = None) -> tuple:
         "change_pct_points": change,
         "by_hub_recent": {"hires": f"{recent_from} to {until}", "hubs": by_hub, "highest": by_hub[0]["hub"]},
         "not_measurable_yet": f"{waiting} shippers hired after {until} have not reached 30 days yet",
-        "data_notes": [f"{db.execute(AT_NO_START).fetchone()[0]} shippers have no start date in HR and are left out (rule M3)"],
+        "data_notes": [f"{db.execute(AT_NO_START, params).fetchone()[0]} shippers have no start date in HR and are left out (rule M3)"],
     }
+    if hid:
+        result["data_notes"].append(f"Small numbers: {HUB_NAMES[hid]} hires {min(c['hired'] for c in done)} to {max(c['hired'] for c in done)} "
+                                    "shippers a month, so one person leaving moves a month's rate a lot")
     trace["rows"] = sum(c["hired"] for c in cohorts)
     return result, trace
 
