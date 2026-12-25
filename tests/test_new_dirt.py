@@ -39,6 +39,14 @@ class NewDirt(unittest.TestCase):
         self.addCleanup(db.close)
         return " ".join(tools.run_tool(tool, args, db)[0]["data_notes"])
 
+    def test_unknown_roster_words_are_listed_with_their_count(self):
+        def edit(rows):
+            rows[2][1], rows[3][3], rows[4][3] = "Tan Binh", "ca tối", "ca tối"
+        self.change("roster_sheet.csv", edit)
+        found = self.query("SELECT rule, field, value, rows FROM unrecognised WHERE source = 'roster_sheet'")
+        self.assertIn(("H1", "hub", "Tan Binh", 1), found)
+        self.assertIn(("M1", "shift", "ca tối", 2), found)
+
     def test_an_unreadable_export_keeps_the_last_good_database(self):
         clean.build(self.path, self.raw)
         scans = self.query("SELECT COUNT(*) FROM scans")

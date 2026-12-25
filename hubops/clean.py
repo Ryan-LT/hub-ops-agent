@@ -14,7 +14,7 @@ import os
 import re
 import sqlite3
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Optional
 
@@ -79,6 +79,7 @@ CREATE TABLE roster(row_no INTEGER, roster_date TEXT, hub_raw TEXT, hub_id TEXT,
                     shipper_id TEXT, shift_raw TEXT, fte REAL, excluded_by TEXT);
 CREATE TABLE forecast(forecast_date TEXT, hub_id TEXT, parcels INTEGER, raw TEXT);
 CREATE TABLE cleaning_log(rule TEXT PRIMARY KEY, source TEXT, rows INTEGER, description TEXT, examples TEXT);
+CREATE TABLE unrecognised(rule TEXT, source TEXT, field TEXT, value TEXT, rows INTEGER);
 CREATE INDEX scans_date ON scans(scan_date, hub_id);
 """
 
@@ -169,6 +170,7 @@ def build(db_path: Path = DB_PATH, raw: Path = RAW) -> list:
 def load(db: sqlite3.Connection, raw: Path) -> list:
     db.executescript(SCHEMA)
     hits = defaultdict(list)  # rule -> example strings (first few kept)
+    unrecognised = Counter()  # (rule, source, field, value) -> rows, for a person to add to the word lists above
 
     def hit(rule: str, example: str) -> None:
         hits[rule].append(example)
@@ -207,6 +209,8 @@ def load(db: sqlite3.Connection, raw: Path) -> list:
             rule = {"not_recorded": "R2", "unclassified": "R3"}.get(code, "R1")
             fixed.append(rule)
             hit(rule, f"'{r['reason_text']}' -> {code}")
+            if rule == "R3":
+                unrecognised[rule, "scans", "reason_text", r["reason_text"]] += 1
         scans.append([r["scan_id"], r["parcel_id"], r["shipper_id"], r["hub_id"], at, status,
                       r["reason_text"], code, None, fixed])
     scans.sort(key=lambda s: (s[1], s[2], s[5], s[4]))
@@ -241,6 +245,12 @@ def load(db: sqlite3.Connection, raw: Path) -> list:
         elif hub is None:
             excluded = "H1"
         seen.add((day, sid))
+        if hub is None:
+            unrecognised["H1", "roster_sheet", "hub", r["hub"]] += 1
+        if excluded == "C2":
+            unrecognised["C2", "roster_sheet", "shipper", r["shipper"]] += 1
+        if fte is None and r["shift"].strip():
+            unrecognised["M1", "roster_sheet", "shift", r["shift"]] += 1
         if excluded:
             hit(excluded, f"row {i}: {day} {r['hub']} {r['shipper']!r}")
         elif fte is None:
@@ -273,6 +283,7 @@ def load(db: sqlite3.Connection, raw: Path) -> list:
     log = [(rule, src, len(hits[rule]), desc, json.dumps(hits[rule][:3], ensure_ascii=False))
            for rule, (src, desc) in RULES.items()]
     db.executemany("INSERT INTO cleaning_log VALUES (?,?,?,?,?)", log)
+    db.executemany("INSERT INTO unrecognised VALUES (?,?,?,?,?)", [(*key, n) for key, n in unrecognised.most_common()])
     db.commit()
     return log
 
@@ -295,4 +306,8 @@ if __name__ == "__main__":
         print(f"{rule:3} {src:13} {n:6}  {desc}")
         for e in json.loads(examples)[:2]:
             print(f"{'':25}e.g. {e}")
+    with connect() as db:
+        print("\nValues no rule recognises (decide what they mean, then add them to the word lists in hubops/clean.py):")
+        for r in db.execute("SELECT * FROM unrecognised"):
+            print(f"  {r['rows']:6}  {r['source']}.{r['field']}: {r['value']!r}  ({r['rule']})")
     print(f"\nwrote {DB_PATH.relative_to(ROOT)}")
