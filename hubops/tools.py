@@ -119,7 +119,8 @@ def failed_deliveries(db: sqlite3.Connection, period: str = "last_week", hub: Op
     result["vs_target_pct_points"] = round(result["failed_rate_pct"] - FAILED_TARGET_PCT, 1)  # no subtracting
     days = (end - start).days + 1
     p_start, p_end = start - dt.timedelta(days), start - dt.timedelta(1)
-    p_rows, p_attempts, p_failed = totals(p_start, p_end)
+    whole = p_start.isoformat() >= first  # a period the scans only partly cover is not a fair comparison
+    p_rows, p_attempts, p_failed = totals(p_start, p_end) if whole else ([], 0, 0)
     prev_by_hub = {r["hub_id"]: pct(r["failed"], r["attempts"]) for r in p_rows}
     if p_attempts:
         result["previous_period"] = {"period": f"{p_start} to {p_end}", "attempts": p_attempts, "failed": p_failed,
@@ -151,6 +152,8 @@ def failed_deliveries(db: sqlite3.Connection, period: str = "last_week", hub: Op
                              "so some may be missing or sent twice" for r in db.execute(FD_ODD_DAYS, params)]
     if start.isoformat() < first or end.isoformat() > last:
         result["data_notes"].append(f"Scan data only covers {first} to {last}")
+    if not whole and p_end.isoformat() >= first:
+        result["data_notes"].append(f"Not compared with the period before: scans only start on {first}")
     trace["rows"] = attempts
     return result, trace
 

@@ -122,6 +122,15 @@ class DataAndTools(unittest.TestCase):
         go_vap, = self.run_tool("staffing_gap", date="tomorrow", hub="Go Vap")["hubs"]
         self.assertEqual(go_vap["status"], "tight: 24.5 confirmed is enough for the 24 required, but 3 below the target of 27")
 
+    def test_a_period_the_scans_only_partly_cover_is_not_compared(self):
+        def period(start, end):
+            return self.run_tool("failed_deliveries", period="custom", start_date=start, end_date=end)
+        partly = period("2026-11-27", "2026-12-03")  # the 7 days before start on 20 Nov, the scans on 23 Nov
+        self.assertNotIn("change_pct_points", partly)
+        self.assertNotIn("change_pct_points", partly["by_hub"][0])
+        self.assertIn("Not compared", partly["data_notes"][-1])
+        self.assertIn("change_pct_points", period("2026-11-30", "2026-12-06"))
+
     def test_a_roster_with_every_shift_blank_counts_nobody(self):
         db = sqlite3.connect(":memory:")
         db.row_factory = sqlite3.Row
