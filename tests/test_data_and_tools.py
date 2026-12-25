@@ -73,6 +73,10 @@ class DataAndTools(unittest.TestCase):
                            ("Trời mưa", "weather"), ("Khách hết tiền", "cod_not_ready")]:
             self.assertEqual(clean.reason_code(text), code, text)
 
+    def test_a_time_with_a_zone_is_stored_as_vietnam_time(self):
+        for text in ("2026-12-14T09:30:00+07:00", "2026-12-14T02:30:00+00:00", "2026-12-14T09:30:00"):
+            self.assertEqual(clean.parse_scan_time(text)[0].isoformat(), "2026-12-14T09:30:00")
+
     def test_the_overloaded_routes_the_rules_infer_are_in_the_data(self):
         load = dict(self.db.execute("""SELECT hub_id, 1.0 * COUNT(*) / COUNT(DISTINCT scan_date || shipper_id) FROM scans
             WHERE duplicate_of IS NULL AND scan_date BETWEEN '2026-12-14' AND '2026-12-20' GROUP BY hub_id""").fetchall())

@@ -20,6 +20,7 @@ from typing import Optional
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 DB_PATH = ROOT / "build" / "hubops.db"
+VIETNAM = dt.timezone(dt.timedelta(hours=7))
 DEDUP_WINDOW_S = 300  # re-uploads land seconds apart; a real re-attempt is the next day
 
 HUB_NAMES = {"HUB-Q7": "District 7", "HUB-TD": "Thu Duc", "HUB-BT": "Binh Thanh", "HUB-GV": "Go Vap"}
@@ -118,7 +119,8 @@ def parse_scan_time(text: str) -> tuple:
     text = text.strip()
     if re.match(r"\d{2}/\d{2}/\d{4} ", text):  # day-first: 05/12 is 5 Dec, not 12 May
         return dt.datetime.strptime(text, "%d/%m/%Y %H:%M"), "T1"
-    return dt.datetime.fromisoformat(text), None
+    at = dt.datetime.fromisoformat(text)
+    return at.astimezone(VIETNAM).replace(tzinfo=None) if at.tzinfo else at, None
 
 
 def read_csv(name: str, raw: Path) -> list:
