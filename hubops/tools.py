@@ -162,8 +162,8 @@ ST_FORECAST = "SELECT hub_id, parcels, usual, flagged_by FROM forecast WHERE for
 ST_EXCLUDED = """SELECT excluded_by, hub_id, shipper_id, shipper_raw FROM roster
 WHERE roster_date = :day AND excluded_by IS NOT NULL ORDER BY excluded_by"""
 ROSTER_RANGE = "SELECT MIN(roster_date), MAX(roster_date) FROM roster"
-EXCLUDED_WHY = {"C1": "HR says the shipper has left", "C2": "shipper ID not in HR",
-                "U1": "listed twice, counted once", "H1": "hub not recognised"}
+EXCLUDED_WHY = {"C1": "is on the roster but HR says they have left, so not counted", "C2": "is on the roster but not in HR, so not counted",
+                "U1": "is listed twice, counted once", "H1": "is on the roster of a hub nobody recognises, so not counted"}
 
 
 def staffing_gap(db: sqlite3.Connection, date: str = "tomorrow", hub: Optional[str] = None) -> tuple:
@@ -207,13 +207,16 @@ def staffing_gap(db: sqlite3.Connection, date: str = "tomorrow", hub: Optional[s
     for r in db.execute(ST_EXCLUDED, params):
         if not hid or r["hub_id"] == hid:
             where = HUB_NAMES.get(r["hub_id"], "unknown hub")
-            notes.append(f"{where}: roster row for {r['shipper_id'] or r['shipper_raw']!r} left out, "
-                         f"{EXCLUDED_WHY[r['excluded_by']]} (rule {r['excluded_by']})")
+            notes.append(f"{where}: {r['shipper_id'] or repr(r['shipper_raw'])} {EXCLUDED_WHY[r['excluded_by']]} (rule {r['excluded_by']})")
     by = lambda s: [h["hub"] for h in hubs if h["status"].startswith(s)]
     result = {"date": label, "standard": f"{PARCELS_PER_SHIPPER} parcels per shipper per day, {int(BUFFER * 100)}% buffer",
-              "hubs": hubs, "short_hubs": by("short"), "tight_hubs": by("tight"), "ok_hubs": by("ok"),
-              "no_forecast_hubs": by("unknown: no forecast"), "data_notes": notes}
-    trace["rows"] = sum(1 for _ in db.execute("SELECT 1 FROM roster WHERE roster_date = :day", params))
+              "hubs": hubs}
+    if not hid:  # for one hub these lists would be empty, and qwen3:8b read that as "no hub is short"
+        result.update({"short_hubs": by("short"), "tight_hubs": by("tight"), "ok_hubs": by("ok"),
+                       "no_forecast_hubs": by("unknown: no forecast")})
+    result["data_notes"] = notes
+    trace["rows"] = db.execute("SELECT COUNT(*) FROM roster WHERE roster_date = :day AND (:hub IS NULL OR hub_id = :hub)",
+                               {**params, "hub": hid}).fetchone()[0]
     return result, trace
 
 
