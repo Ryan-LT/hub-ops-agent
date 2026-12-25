@@ -139,7 +139,8 @@ def failed_deliveries(db: sqlite3.Connection, period: str = "last_week", hub: Op
     reasons = {r["reason_code"]: r["n"] for r in db.execute(FD_REASONS, params)}
     no_reason, unclassified = reasons.pop("not_recorded", 0), reasons.pop("unclassified", 0)
     result["top_reasons"] = [{"reason": REASON_LABELS[code], "failed": n, "share_of_failed_pct": pct(n, failed)}
-                             for code, n in list(reasons.items())[:5]]
+                             for i, (code, n) in enumerate(reasons.items())
+                             if i < 5 or code == "out_of_time"]  # the expert rules always need this one
     result["failed_without_reason_pct"] = pct(no_reason, failed)
     duplicates = db.execute(FD_DUPLICATES, params).fetchone()[0]
     result["data_notes"] = [f"{duplicates} duplicate re-uploaded scans left out (rule D1)",

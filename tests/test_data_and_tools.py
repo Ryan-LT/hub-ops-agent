@@ -139,6 +139,15 @@ class DataAndTools(unittest.TestCase):
         hub, = tools.run_tool("staffing_gap", {"date": "tomorrow", "hub": "Q7"}, db)[0]["hubs"]
         self.assertEqual((hub["confirmed_shippers"], hub["short_by"]), (0.0, hub["required_shippers"]))
 
+    def test_out_of_time_is_reported_even_outside_the_top_five(self):
+        db = sqlite3.connect(":memory:")
+        db.row_factory = sqlite3.Row
+        self.db.backup(db)
+        db.execute("""UPDATE scans SET reason_code = 'weather' WHERE reason_code = 'out_of_time' AND rowid NOT IN
+                      (SELECT rowid FROM scans WHERE reason_code = 'out_of_time' ORDER BY scan_date DESC LIMIT 3)""")
+        reasons = [r["reason"] for r in tools.run_tool("failed_deliveries", {}, db)[0]["top_reasons"]]
+        self.assertEqual((len(reasons), reasons[-1]), (6, "shipper ran out of time"))
+
     def test_early_attrition_cohorts(self):
         r, k = self.run_tool("early_attrition"), KEY["attrition"]
         got = {c["month"]: {"hired": c["hired"], "left_within_30d": c["left_within_30d"]} for c in r["cohorts"]}

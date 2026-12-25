@@ -29,7 +29,9 @@ NOTE = ("Findings are listed most urgent first: report every 'act today' finding
 
 
 def _share(result: dict, reason: str) -> Optional[float]:
-    return next((r["share_of_failed_pct"] for r in result.get("top_reasons", []) if r["reason"] == reason), None)
+    if "top_reasons" not in result:
+        return None
+    return next((r["share_of_failed_pct"] for r in result["top_reasons"] if r["reason"] == reason), 0.0)
 
 
 def _diff(a: Optional[float], b: Optional[float]) -> Optional[float]:
