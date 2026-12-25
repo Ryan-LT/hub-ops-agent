@@ -100,6 +100,15 @@ def chat_ollama(messages: list, tool_schemas: list, model: str) -> dict:
         return json.load(r)
 
 
+def usage(resp: dict) -> dict:
+    """What one model call cost. cached_tokens: the part of the prompt the server reused from the call before."""
+    ms = {k: round(resp[f"{k}_duration"] / 1e6) if f"{k}_duration" in resp else None
+          for k in ("load", "prompt_eval", "eval")}
+    return {"prompt_tokens": resp.get("prompt_eval_count"), "cached_tokens": resp.get("prompt_eval_cached_count"),
+            "output_tokens": resp.get("eval_count"), "load_ms": ms["load"], "read_ms": ms["prompt_eval"],
+            "write_ms": ms["eval"]}
+
+
 def system_prompt() -> str:
     return SYSTEM.format(today=tools.TODAY.isoformat(), weekday=tools.TODAY.strftime("%A"))
 
@@ -195,8 +204,7 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         t0 = time.time()
         resp = chat(messages, schemas, model)
         msg = resp["message"]
-        step = {"type": kind, "seconds": round(time.time() - t0, 2), "prompt_tokens": resp.get("prompt_eval_count"),
-                "output_tokens": resp.get("eval_count"),
+        step = {"type": kind, "seconds": round(time.time() - t0, 2), **usage(resp),
                 "tool_calls": [tc["function"] for tc in msg.get("tool_calls") or []] or None,
                 "content": strip_think(msg.get("content", "")) or None}
         before = next((s for s in reversed(steps) if s["type"] == kind), {})
