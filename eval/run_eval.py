@@ -34,7 +34,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 from hubops import agent, tools  # noqa: E402
-from hubops.agent import MODEL, ask, prompt_version, readings, NUMBER  # noqa: E402
+from hubops.agent import MODEL, ask, numbers, prompt_version, readings  # noqa: E402
 from hubops.clean import connect, fold  # noqa: E402
 
 REFUSAL = ["can't answer that from the data", "cannot", "not specified", "not included", "not cover", "can't", "can not", "unable", "not available", "no data", "don't have", "do not have",
@@ -71,7 +71,7 @@ def found(value, answer: str) -> bool:
     if isinstance(value, list):
         return all(found(v, answer) for v in value)
     if isinstance(value, (int, float)):
-        return any(abs(r - value) < 1e-9 for tok in NUMBER.findall(answer) for r in readings(tok))
+        return any(abs(r - value) < 1e-9 for _, tok in numbers(answer) for r in readings(tok))
     return fold(str(value)) in fold(answer)
 
 

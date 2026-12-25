@@ -78,7 +78,12 @@ Hubs: District 7, Thu Duc, Binh Thanh, Go Vap.
 Reply with JSON only: {{"playbook": "<name or none>", "hub": "<hub name, or null>"}}"""
 BASIC_TOOLS = [s for s in tools.TOOL_SCHEMAS if s["function"]["name"] != "run_playbook"]  # code runs playbooks
 
-NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+NUMBER = re.compile(r"\b(?:district|quận|quan|q)[ .]?7\b|(\d+(?:[.,]\d+)*)", re.I)
+
+
+def numbers(text: str) -> list:
+    """Every figure in a text, as (position, how it is written). The 7 in "District 7" is a name, not a figure."""
+    return [(m.start(1), m.group(1)) for m in NUMBER.finditer(text) if m.group(1)]
 
 
 def chat_ollama(messages: list, tool_schemas: list, model: str) -> dict:
@@ -119,14 +124,14 @@ def allowed_numbers(obj) -> set:
     if isinstance(obj, (int, float)):
         return {float(obj), abs(float(obj))}  # "down 0.3 points" for a change of -0.3
     if isinstance(obj, str):
-        return set().union(*(readings(t) for t in NUMBER.findall(obj))) if NUMBER.search(obj) else set()
+        return set().union(*(readings(t) for _, t in numbers(obj)))
     items = obj.values() if isinstance(obj, dict) else obj if isinstance(obj, list) else []
     return set().union(set(), *(allowed_numbers(v) for v in items))
 
 
 def number_check(answer: str, question: str, results: list) -> dict:
     allowed = allowed_numbers(results) | allowed_numbers(question) | allowed_numbers(system_prompt())
-    tokens = NUMBER.findall(answer)
+    tokens = [tok for _, tok in numbers(answer)]
     bad = []
     for tok in tokens:
         values = readings(tok)

@@ -65,6 +65,11 @@ class AgentLoop(unittest.TestCase):
         self.assertNotIn("It is 99.9%", res["answer"])
         self.assertEqual(res["draft"], "It is 99.9%.")
 
+    def test_a_hub_name_is_not_a_figure(self):
+        self.assertEqual(agent.numbers("District 7, Quận 7, Q7 and HUB-Q7 are 7.5 short"), [(38, "7.5")])
+        self.assertFalse(agent.number_check("Thu Duc is short by 7.", "", [{"hub": "District 7"}])["ok"])
+        self.assertTrue(agent.number_check("District 7 is short by 7.", "", [{"hub": "District 7", "short_by": 7}])["ok"])
+
     def test_answer_before_any_tool_gets_one_nudge(self):
         chat = scripted({"content": "One shipper handles 150 parcels."}, call("read_handbook", section="staffing"),
                         {"content": "One shipper handles 40 delivery attempts a day."})

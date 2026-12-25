@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from hubops import playbooks, tools  # noqa: E402
-from hubops.agent import allowed_numbers, NUMBER, readings  # noqa: E402
+from hubops.agent import allowed_numbers, numbers, readings  # noqa: E402
 from hubops.clean import connect  # noqa: E402
 
 
@@ -67,7 +67,7 @@ class Playbooks(unittest.TestCase):
         for h in self.review["hubs"]:
             allowed = allowed_numbers(h["facts"]) | handbook
             for f in h["findings"] if isinstance(h["findings"], list) else []:
-                for tok in NUMBER.findall(f["finding"]):
+                for _, tok in numbers(f["finding"]):
                     self.assertTrue(readings(tok) & allowed, (h["hub"], tok, f["finding"]))
 
     def test_trace_keeps_the_rows_and_cleaning_rules(self):
