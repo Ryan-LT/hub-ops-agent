@@ -121,14 +121,19 @@ def _diagnose(db, play: dict, hid: str, run_tool: Callable, cache: dict) -> dict
             "facts": {k: v for k, v in f.items() if v is not None}, "not_checked_missing_data": not_checked}
 
 
+def _rank(h: dict) -> tuple:
+    """Most urgent first: a hub that must act today comes before any number of smaller findings."""
+    worst = {name: n for n, name in SEVERITY.items()}[h["findings"][0]["severity"]] if h["priority"] else 0  # sorted: first is worst
+    return -worst, -h["priority"], -h["facts"].get("rate", 0)
+
+
 def run_playbook(db, name: str, hub: Optional[str], run_tool: Callable) -> tuple:
     if name not in PLAYBOOKS:
         raise ValueError(f"Unknown playbook {name!r}. Playbooks: {', '.join(PLAYBOOKS)}")
     play, cache = PLAYBOOKS[name], {}
     if "for_each_hub" in play:
         sub = PLAYBOOKS[play["for_each_hub"]]
-        hubs = sorted((_diagnose(db, sub, h, run_tool, cache) for h in HUB_NAMES),
-                      key=lambda h: (-h["priority"], -h["facts"].get("rate", 0)))
+        hubs = sorted((_diagnose(db, sub, h, run_tool, cache) for h in HUB_NAMES), key=_rank)
         result = {"playbook": name, "plan": f"{sub['name']} on every hub, ranked by the severity of its findings",
                   "steps_per_hub": [s["task"] for s in sub["steps"]], "hubs": hubs, "note": NOTE}
     else:

@@ -38,6 +38,12 @@ class Playbooks(unittest.TestCase):
         self.assertEqual([h["hub"] for h in self.review["hubs"]][::3], ["Thu Duc", "District 7"])
         self.assertEqual(self.review["hubs"][0]["findings"][0]["severity"], "act today")
 
+    def test_acting_today_comes_before_any_number_of_smaller_findings(self):
+        urgent = {"findings": [{"severity": "act today"}], "priority": 3, "facts": {"rate": 5.0}}
+        many = {"findings": [{"severity": "this week"}] * 4, "priority": 8, "facts": {"rate": 20.0}}
+        fine = {"findings": "nothing flagged by the rules", "priority": 0, "facts": {}}
+        self.assertEqual(sorted([fine, many, urgent], key=playbooks._rank), [urgent, many, fine])
+
     def test_a_hub_one_shipper_short_is_not_left_out(self):
         for name in ("short_tomorrow", "tight_tomorrow"):
             fires = [n for n in (0, 1, 2, 3) if playbooks.check(playbooks.RULES[name], {
