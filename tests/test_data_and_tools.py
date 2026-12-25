@@ -65,7 +65,8 @@ class DataAndTools(unittest.TestCase):
         for hub, (_, spellings) in generate.HUBS.items():
             for s in spellings + [f"{NAME[hub]} ({hub})"]:
                 self.assertEqual(clean.hub_id(s), hub, s)
-        self.assertIsNone(clean.hub_id("Hanoi"))
+        for not_one_hub in ("Hanoi", "HUB-Q7, HUB-TD", "HUB-Q7 and Thu Duc", "HUB-BTA", "HUB-TDM", "Thu Duc 2", "District 70"):
+            self.assertIsNone(clean.hub_id(not_one_hub), not_one_hub)
 
     def test_the_overloaded_routes_the_rules_infer_are_in_the_data(self):
         load = dict(self.db.execute("""SELECT hub_id, 1.0 * COUNT(*) / COUNT(DISTINCT scan_date || shipper_id) FROM scans

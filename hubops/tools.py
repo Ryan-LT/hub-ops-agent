@@ -38,7 +38,7 @@ def resolve_hub(hub: Optional[str]) -> Optional[str]:
         return None
     found = hub_id(hub)
     if not found:
-        raise ToolError(f"Unknown hub {hub!r}. Hubs: " + ", ".join(f"{n} ({i})" for i, n in HUB_NAMES.items()))
+        raise ToolError(f"Unknown hub {hub!r}. Give one hub, or leave it out for all hubs: " + ", ".join(f"{n} ({i})" for i, n in HUB_NAMES.items()))
     return found
 
 

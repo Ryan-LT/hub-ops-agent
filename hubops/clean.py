@@ -26,6 +26,7 @@ HUB_NAMES = {"HUB-Q7": "District 7", "HUB-TD": "Thu Duc", "HUB-BT": "Binh Thanh"
 HUB_ALIASES = {"q7": "HUB-Q7", "quan7": "HUB-Q7", "district7": "HUB-Q7",
                "td": "HUB-TD", "thuduc": "HUB-TD", "bt": "HUB-BT", "binhthanh": "HUB-BT",
                "gv": "HUB-GV", "govap": "HUB-GV"}
+HUB_WORDS = re.compile(r"\b(?:hub ?)?(q ?7|quan ?7|district ?7|td|thu ?duc|bt|binh ?thanh|gv|go ?vap)\b(?! \d)")
 REASON_LABELS = {
     "customer_unreachable": "customer unreachable", "rescheduled": "customer asked to reschedule",
     "wrong_address": "wrong address", "refused": "customer refused", "cod_not_ready": "no cash for COD",
@@ -87,16 +88,11 @@ def fold(text: str) -> str:
 
 
 def hub_id(text: str) -> Optional[str]:
-    """'Q7', 'hub q7', 'Quận 7', 'Binh Thanh (HUB-BT)' -> hub ID; None if no hub is recognisable."""
-    key = re.sub(r"[^a-z0-9]", "", fold(text))
-    exact = HUB_ALIASES.get(key[3:] if key.startswith("hub") else key)
-    if exact:
-        return exact
-    m = re.search(r"hub(q7|td|bt|gv)", key)
-    if m:
-        return HUB_ALIASES[m.group(1)]
-    named = [hub for alias, hub in HUB_ALIASES.items() if len(alias) > 3 and alias in key]
-    return named[0] if len(set(named)) == 1 else None
+    """'Q7', 'hub q7', 'Quận 7', 'Binh Thanh (HUB-BT)' -> hub ID; None if no hub, or more than one, is named.
+    Whole names only: 'HUB-BTA' or 'Thu Duc 2' may be another hub, so it is not guessed."""
+    words = " ".join(re.findall(r"[a-z0-9]+", fold(text)))
+    named = {HUB_ALIASES[name.replace(" ", "")] for name in HUB_WORDS.findall(words)}
+    return named.pop() if len(named) == 1 else None
 
 
 def shipper_id(text: str) -> Optional[str]:
