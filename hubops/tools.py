@@ -53,6 +53,8 @@ def resolve_period(period: str, start_date: Optional[str], end_date: Optional[st
             start, end = dt.date.fromisoformat(start_date), dt.date.fromisoformat(end_date)
         except (TypeError, ValueError):
             raise ToolError("custom period needs start_date and end_date as YYYY-MM-DD")
+        if start > end:
+            raise ToolError(f"start_date {start} is after end_date {end}")
         return f"{start} to {end}", start, end
     spans = {
         "last_week": ("last week", monday - dt.timedelta(7), monday - dt.timedelta(1)),
@@ -360,15 +362,20 @@ TOOLS = {"failed_deliveries": failed_deliveries, "staffing_gap": staffing_gap,
 
 
 def run_tool(name: str, args: dict, db: sqlite3.Connection) -> tuple:
-    """Run one tool call from the model. Bad calls come back as an error the model can read and fix."""
+    """Run one tool call from the model. Bad calls come back as an error the model can read and fix; the trace
+    says which check stopped them: the tool list, the argument names or the values."""
     if name not in TOOLS:
-        return {"error": f"Unknown tool {name!r}. Tools: {', '.join(TOOLS)}"}, {}
-    args = {k: v for k, v in (args or {}).items() if v not in (None, "")}
+        return {"error": f"Unknown tool {name!r}. Tools: {', '.join(TOOLS)}"}, {"refused": "tool"}
+    if not isinstance(args, dict):
+        return {"error": f"The arguments of {name} must be a JSON object"}, {"refused": "arguments"}
+    args = {k: v for k, v in args.items() if v not in (None, "")}
     allowed = TOOL_SCHEMAS[list(TOOLS).index(name)]["function"]["parameters"]["properties"]
     unknown = set(args) - set(allowed)
     if unknown:
-        return {"error": f"Unknown argument(s) {sorted(unknown)} for {name}. Allowed: {sorted(allowed)}"}, {}
+        return {"error": f"Unknown argument(s) {sorted(unknown)} for {name}. Allowed: {sorted(allowed)}"}, {"refused": "arguments"}
     try:
         return TOOLS[name](db, **args)
     except ToolError as e:
-        return {"error": str(e)}, {}
+        return {"error": str(e)}, {"refused": "values"}
+    except (TypeError, ValueError, AttributeError, OverflowError) as e:  # a value of the wrong type, such as hub: ["Q7"]
+        return {"error": f"Cannot read the arguments of {name}: {e}"}, {"refused": "values"}

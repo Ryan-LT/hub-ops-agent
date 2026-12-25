@@ -184,7 +184,9 @@ class DataAndTools(unittest.TestCase):
     def test_bad_arguments_return_errors(self):
         for name, args in [("staffing_gap", {"hub": "Hanoi"}), ("failed_deliveries", {"period": "last_year"}),
                            ("staffing_gap", {"date": "next week"}), ("read_handbook", {"section": "salary"}),
-                           ("failed_deliveries", {"city": "HCMC"}), ("drop_table", {})]:
+                           ("failed_deliveries", {"city": "HCMC"}), ("drop_table", {}), ("staffing_gap", {"hub": ["Q7"]}),
+                           ("staffing_gap", {"date": 5}), ("read_handbook", {"section": ["staffing"]}),
+                           ("failed_deliveries", {"period": "custom", "start_date": "2026-12-20", "end_date": "2026-12-14"})]:
             result, _ = tools.run_tool(name, args, self.db)
             self.assertIn("error", result, (name, args))
 
