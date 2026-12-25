@@ -103,6 +103,13 @@ class AgentLoop(unittest.TestCase):
             self.assertEqual(res["model_calls"], agent.MAX_STEPS)  # and no rewrite of the agent's own message
             self.assertIn("could not finish", res["answer"])
 
+    def test_an_empty_reply_is_never_the_answer(self):
+        res = self.ask(scripted(call("early_attrition"), {"content": ""}, {"content": "It is rising."}))
+        self.assertEqual(res["answer"], "It is rising.")
+        self.assertIn("could not finish", self.ask(scripted(call("early_attrition"), {"content": ""}))["answer"])
+        res = self.ask(scripted(call("early_attrition"), {"content": "It is 99.9%."}, {"content": ""}))
+        self.assertTrue(res["blocked"])  # an empty rewrite has no wrong number, and no answer
+
     def test_arguments_sent_as_json_string(self):
         chat = scripted({"content": "", "tool_calls": [{"function": {"name": "read_handbook",
                                                                        "arguments": '{"section": "staffing"}'}}]},

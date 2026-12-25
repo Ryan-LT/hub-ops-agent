@@ -231,8 +231,10 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
                 messages.append({"role": "user", "content": "You have not called any tool. If one of the tools can "
                                  "answer this, call it now. If none can, give your answer again."})
                 continue
-            answer = strip_think(msg.get("content", ""))
-            break
+            answer = strip_think(msg.get("content", "")) or None
+            if answer:
+                break
+            continue  # an empty reply is not an answer: ask again, within the same limit
         for tc in msg["tool_calls"]:
             name, args = tc["function"]["name"], tc["function"].get("arguments") or {}
             if isinstance(args, str):  # some servers send arguments as a JSON string
@@ -252,7 +254,7 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         log.warning("%s number check failed: %s", trace_id, check["ungrounded"])
         messages.append({"role": "user", "content": "Check: these numbers in your answer are not in the tool results: "
                          + ", ".join(check["ungrounded"]) + ". Rewrite the answer using only numbers from the tool results."})
-        retry = strip_think(call_model([], "rewrite").get("content", ""))
+        retry = strip_think(call_model([], "rewrite").get("content", "")) or answer  # an empty rewrite fixes nothing
         retry_check = number_check(retry, question, results, earlier)
         answer, check, rewritten = retry, retry_check, True  # still wrong: blocked below, naming the last draft's numbers
     draft, blocked = answer, not check["ok"]
