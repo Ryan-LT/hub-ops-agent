@@ -177,6 +177,8 @@ class DataAndTools(unittest.TestCase):
         text = tools.handbook_sections()
         self.assertIn(f"{tools.PARCELS_PER_SHIPPER} delivery attempts a day", text["staffing"])
         self.assertIn(f"{int(tools.BUFFER * 100)}% buffer", text["staffing"])
+        for section in ("staffing", "onboarding"):  # qwen3:8b told a new shipper 40, having read only the staffing section
+            self.assertIn("at most 25 parcels a day", text[section])
         self.assertIn(f"at or below {int(tools.FAILED_TARGET_PCT)}%", text["failed_deliveries"])
         self.assertEqual((generate.PARCELS_PER_SHIPPER, generate.BUFFER), (tools.PARCELS_PER_SHIPPER, tools.BUFFER))
 

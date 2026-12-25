@@ -1,7 +1,9 @@
 # Hub Operations Handbook (fictional, demo only)
 
 ## staffing
-- One full-shift shipper handles 40 delivery attempts a day in the city (motorbike). A half shift (morning or afternoon) counts as 0.5.
+- One full-shift shipper handles 40 delivery attempts a day in the city (motorbike).
+- A new shipper carries at most 25 parcels a day in their first 2 weeks, not 40 (see onboarding).
+- A shipper who works only the morning or only the afternoon counts as 0.5 of a shipper.
 - Required shippers for a day = forecast parcels / 40, rounded up.
 - Plan a 10% buffer for no-shows: target = required x 1.1, rounded up.
 - Status: "short" when confirmed shippers are below required, "tight" when at or above required but below target, "ok" at or above target.
