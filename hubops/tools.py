@@ -180,10 +180,13 @@ def staffing_gap(db: sqlite3.Connection, date: str = "tomorrow", hub: Optional[s
     forecast = {h: r["parcels"] for h, r in forecasts.items()}
     hubs, notes = [], []
     for h in [hid] if hid else list(HUB_NAMES):
-        confirmed = roster[h]["confirmed"] if h in roster else 0.0
+        confirmed = (roster[h]["confirmed"] if h in roster else None) or 0.0  # None: every shift is blank
         unconfirmed = roster[h]["unconfirmed"] if h in roster else 0
-        row = {"hub": HUB_NAMES[h], "confirmed_shippers": confirmed or 0.0, "unconfirmed_on_roster": unconfirmed}
-        if h not in forecast:
+        row = {"hub": HUB_NAMES[h], "confirmed_shippers": confirmed, "unconfirmed_on_roster": unconfirmed}
+        if h not in roster:  # an empty sheet is a missing sheet, not a hub where nobody works
+            row["status"] = "unknown: no roster"
+            notes.append(f"{HUB_NAMES[h]}: no roster rows for {day}, so nobody can say whether it is short; ask the hub lead for its roster")
+        elif h not in forecast:
             row["status"] = "unknown: no forecast"
             notes.append(f"{HUB_NAMES[h]}: no parcel forecast for {day}, so its need is not estimated (rule M2)")
         else:
@@ -207,7 +210,7 @@ def staffing_gap(db: sqlite3.Connection, date: str = "tomorrow", hub: Optional[s
     by = lambda s: [h["hub"] for h in hubs if h["status"].startswith(s)]
     result = {"date": label, "standard": f"{PARCELS_PER_SHIPPER} parcels per shipper per day, {int(BUFFER * 100)}% buffer",
               "hubs": hubs, "short_hubs": by("short"), "tight_hubs": by("tight"), "ok_hubs": by("ok"),
-              "no_forecast_hubs": by("unknown"), "data_notes": notes}
+              "no_forecast_hubs": by("unknown: no forecast"), "data_notes": notes}
     trace["rows"] = sum(1 for _ in db.execute("SELECT 1 FROM roster WHERE roster_date = :day", params))
     return result, trace
 

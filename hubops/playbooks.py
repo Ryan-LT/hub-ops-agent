@@ -50,7 +50,7 @@ def facts(steps: dict, hub: str) -> dict:
          "required": row.get("required_shippers"), "confirmed": row.get("confirmed_shippers"),
          "short_by": row.get("short_by"), "below_target_by": row.get("below_target_by"),
          "target_with_buffer": row.get("target_with_buffer"),
-         "forecast_missing": int(row["status"].startswith("unknown")) if "status" in row else None,
+         "forecast_missing": int(row["status"] == "unknown: no forecast") if "status" in row else None,
          "attrition_rate": mine.get("rate_pct"), "attrition_company": round(100 * left / hired, 1) if hired else None}
     f["above_target_by"] = _diff(f["rate"], f["target"])
     f["time_share_change"] = _diff(f["time_share"], f["time_share_prev"])

@@ -5,6 +5,7 @@ events before they were damaged; the tools compute the same numbers with SQL
 from the damaged exports. Two independent paths, one answer.
 """
 import json
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -116,6 +117,14 @@ class DataAndTools(unittest.TestCase):
                                  (k["required"], k["target"], k["status"]))
         self.assertEqual(r["short_hubs"], ["Thu Duc"])
         self.assertEqual(r["no_forecast_hubs"], ["Binh Thanh"])
+
+    def test_a_roster_with_every_shift_blank_counts_nobody(self):
+        db = sqlite3.connect(":memory:")
+        db.row_factory = sqlite3.Row
+        self.db.backup(db)
+        db.execute("UPDATE roster SET fte = NULL WHERE hub_id = 'HUB-Q7'")
+        hub, = tools.run_tool("staffing_gap", {"date": "tomorrow", "hub": "Q7"}, db)[0]["hubs"]
+        self.assertEqual((hub["confirmed_shippers"], hub["short_by"]), (0.0, hub["required_shippers"]))
 
     def test_early_attrition_cohorts(self):
         r, k = self.run_tool("early_attrition"), KEY["attrition"]

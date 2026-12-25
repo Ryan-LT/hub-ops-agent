@@ -138,6 +138,16 @@ class NewDirt(unittest.TestCase):
                 self.assertEqual(self.query(counted), before)
             (self.raw / "roster_sheet.csv").write_bytes(good)
 
+    def test_a_hub_that_sent_no_roster_is_not_called_short(self):
+        self.change("roster_sheet.csv", lambda rows: [r for r in rows if r[0] != "22/12/2026" or clean.hub_id(r[1]) != "HUB-TD"])
+        db = clean.connect(self.path)
+        self.addCleanup(db.close)
+        result = tools.run_tool("staffing_gap", {"date": "tomorrow"}, db)[0]
+        self.assertEqual((result["short_hubs"], result["no_forecast_hubs"]), ([], ["Binh Thanh"]))
+        self.assertIn("Thu Duc: no roster rows for 2026-12-22", " ".join(result["data_notes"]))
+        thu_duc = tools.run_tool("run_playbook", {"name": "diagnose_hub", "hub": "Thu Duc"}, db)[0]
+        self.assertIn("short_tomorrow", thu_duc["not_checked_missing_data"])
+
     def test_a_forecast_ten_times_too_big_is_used_but_said(self):
         self.all_four_weeks()  # "usual" needs them
 
