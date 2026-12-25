@@ -88,7 +88,7 @@ def is_active(s: dict, day: dt.date) -> bool:
 
 def staffing_status(forecast: int, fte: float) -> tuple:
     required = math.ceil(forecast / PARCELS_PER_SHIPPER)
-    target = math.ceil(required * (1 + BUFFER))
+    target = math.ceil(round(required * (1 + BUFFER), 6))  # 50 * 1.1 is 55.00000000000001
     status = "short" if fte < required else "tight" if fte < target else "ok"
     return required, target, status
 

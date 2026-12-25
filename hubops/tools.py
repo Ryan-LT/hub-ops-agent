@@ -176,7 +176,7 @@ def staffing_gap(db: sqlite3.Connection, date: str = "tomorrow", hub: Optional[s
             notes.append(f"{HUB_NAMES[h]}: no parcel forecast for {day}, so its need is not estimated (rule M2)")
         else:
             required = math.ceil(forecast[h] / PARCELS_PER_SHIPPER)
-            target = math.ceil(required * (1 + BUFFER))
+            target = math.ceil(round(required * (1 + BUFFER), 6))  # 50 * 1.1 is 55.00000000000001
             status = "short" if confirmed < required else "tight" if confirmed < target else "ok"
             row.update({"forecast_parcels": forecast[h], "required_shippers": required, "target_with_buffer": target,
                         "short_by": max(0, math.ceil(required - confirmed)),
