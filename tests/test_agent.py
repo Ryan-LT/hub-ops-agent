@@ -3,6 +3,7 @@ import json
 import sys
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -182,6 +183,12 @@ class AgentLoop(unittest.TestCase):
             self.assertIsNone(agent.find_playbook("q", "m", chat, [], "t"), reply)
             self.assertIsNone(agent.find_section("q", "m", lambda *a: {"message": {"content": '{"section": ["staffing"]}'}}, [], "t"))
         self.assertIn("error", tools.run_tool("staffing_gap", ["tomorrow"], None)[0])
+
+    def test_why_a_run_stopped(self):
+        http = lambda code: urllib.error.HTTPError("u", code, "m", {}, None)
+        for problem, said in [(http(404), "ollama pull qwen3:8b"), (http(500), "failed (500)"), (ConnectionRefusedError("no"), "ollama serve"),
+                              (TimeoutError("timed out"), "The run stopped: TimeoutError"), (ValueError("cut"), "The run stopped: ValueError")]:
+            self.assertIn(said, agent.why_stopped(problem, "qwen3:8b"))
 
     def test_review_needs_no_hub(self):
         chat = scripted({"content": '{"playbook": "monday_review", "hub": "Go Vap"}'}, {"content": "Thu Duc first."})

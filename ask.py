@@ -13,7 +13,7 @@ import logging
 import sys
 import textwrap
 
-from hubops.agent import FEEDBACK_FILE, MODEL, ask, find_trace, record_feedback
+from hubops.agent import FEEDBACK_FILE, MODEL, ask, find_trace, record_feedback, why_stopped
 from hubops.clean import ROOT, RULES
 
 
@@ -93,16 +93,29 @@ def main() -> None:
     if a.feedback:
         if len(a.feedback) < 2:
             p.error("--feedback needs a trace id ('last') and right|wrong")
-        e = record_feedback(a.feedback[0], a.feedback[1], " ".join(a.feedback[2:]))
+        try:
+            e = record_feedback(a.feedback[0], a.feedback[1], " ".join(a.feedback[2:]))
+        except ValueError as problem:
+            p.error(str(problem))
         print(f"saved: {e['verdict']} for trace {e['trace_id']} ({e['question']!r}) in {FEEDBACK_FILE}")
         return
     if a.trace:
         t = find_trace(a.trace)
         show_trace(t) if t else print(f"no trace {a.trace!r} in traces/")
         return
-    if a.question:
-        show(ask(" ".join(a.question), model=a.model), a.sql)
-        return
+    try:
+        if a.question:
+            show(ask(" ".join(a.question), model=a.model), a.sql)
+        else:
+            chat(a)
+    except (EOFError, KeyboardInterrupt):  # Ctrl-D, Ctrl-C
+        print()
+    except Exception as e:  # the full error is in logs/hubops.log
+        logging.getLogger("hubops").exception("stopped")
+        raise SystemExit(why_stopped(e, a.model))
+
+
+def chat(a: argparse.Namespace) -> None:
     print(f"Hub Ops Assistant ({a.model}). Ask a question, or press Enter to quit. Follow-ups are understood.")
     history = []
     while True:

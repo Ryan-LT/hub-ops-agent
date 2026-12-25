@@ -32,6 +32,7 @@ import os
 import re
 import time
 import unicodedata
+import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
@@ -114,6 +115,16 @@ def chat_ollama(messages: list, tool_schemas: list, model: str) -> dict:
                                  {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=900) as r:
         return json.load(r)
+
+
+def why_stopped(e: Exception, model: str) -> str:
+    """Why a run ended without an answer, and what to do about it."""
+    if isinstance(e, urllib.error.HTTPError):
+        return (f"The model server does not have {model}. Run: ollama pull {model}" if e.code == 404 else
+                f"The model server failed ({e.code}). Restart it with: ollama serve")
+    if isinstance(e, (urllib.error.URLError, ConnectionError)):
+        return f"No model server at {OLLAMA_URL} ({getattr(e, 'reason', e)}). Start it with: ollama serve"
+    return f"The run stopped: {type(e).__name__}: {e}"
 
 
 def usage(resp: dict) -> dict:
