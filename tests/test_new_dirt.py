@@ -1,0 +1,67 @@
+"""Dirt the rules have never seen: it must be flagged, said in the answer, or stop the build. Never guessed, never hidden."""
+import csv
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from hubops import clean, tools  # noqa: E402
+
+
+class NewDirt(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.raw = Path(tmp.name)
+        self.path = self.raw / "test.db"
+        for f in clean.RAW.glob("*.csv"):  # the last two days of scans, which is quick and enough for most of these tests
+            lines = f.read_bytes().splitlines(keepends=True)
+            (self.raw / f.name).write_bytes(b"".join(lines[:1] + lines[1:][-6000:]))
+
+    def change(self, name, edit):
+        """Edit one export (row 0 is its header) and clean everything again: rows hit per rule."""
+        with open(self.raw / name, encoding="utf-8", newline="") as f:
+            rows = list(csv.reader(f))
+        rows = edit(rows) or rows
+        with open(self.raw / name, "w", encoding="utf-8", newline="") as f:
+            csv.writer(f).writerows(rows)
+        return {row[0]: row[2] for row in clean.build(self.path, self.raw)}
+
+    def query(self, sql):
+        db = clean.connect(self.path)
+        self.addCleanup(db.close)
+        return [tuple(r) for r in db.execute(sql)]
+
+    def notes(self, tool, **args):
+        db = clean.connect(self.path)
+        self.addCleanup(db.close)
+        return " ".join(tools.run_tool(tool, args, db)[0]["data_notes"])
+
+    def test_an_unreadable_export_keeps_the_last_good_database(self):
+        clean.build(self.path, self.raw)
+        scans = self.query("SELECT COUNT(*) FROM scans")
+        first = (self.raw / "scans.csv").read_text(encoding="utf-8").splitlines()[1].split(",")[0]
+        for name, row, column, value in [("scans.csv", 2, 4, "Nov 23 2026 8:01"), ("scans.csv", 2, 3, "HUB-TB"),
+                                         ("scans.csv", 0, 5, "result"), ("forecast.csv", 2, 2, "about 900"),
+                                         ("scans.csv", 2, slice(3, None), []), ("scans.csv", 2, 0, first),
+                                         ("shippers_hr.csv", 2, 3, "03/04/2026"), ("shippers_hr.csv", 2, 2, "HUB-TB"),
+                                         ("forecast.csv", 2, 0, "22/12/2026"), ("forecast.csv", 2, 1, "HUB-TB"),
+                                         ("forecast.csv", 2, 2, "1.085"), ("forecast.csv", 2, 1, "HUB-Q7")]:
+            good = (self.raw / name).read_bytes()
+            with self.subTest(value=value), self.assertRaises(clean.UNREADABLE):
+                self.change(name, lambda rows: rows[row].__setitem__(column, value))
+            (self.raw / name).write_bytes(good)
+            self.assertEqual(self.query("SELECT COUNT(*) FROM scans"), scans)
+        self.assertEqual([f.name for f in self.raw.glob("test.db*")], ["test.db"])
+
+    def test_a_blank_forecast_is_a_missing_one(self):
+        def edit(rows):
+            next(r for r in rows if r[:2] == ["2026-12-22", "HUB-TD"])[2] = ""
+        self.assertEqual(self.change("forecast.csv", edit)["M2"], 2)
+        self.assertIn("Thu Duc: no parcel forecast", self.notes("staffing_gap", date="tomorrow"))
+
+
+if __name__ == "__main__":
+    unittest.main()

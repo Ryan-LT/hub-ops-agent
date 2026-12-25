@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import json
+import os
 import re
 import sqlite3
 import unicodedata
@@ -20,6 +21,7 @@ from typing import Optional
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 DB_PATH = ROOT / "build" / "hubops.db"
+UNREADABLE = (ValueError, KeyError, OSError, csv.Error, sqlite3.Error)  # what an export nobody can read raises
 VIETNAM = dt.timezone(dt.timedelta(hours=7))
 DEDUP_WINDOW_S = 300  # re-uploads land seconds apart; a real re-attempt is the next day
 
@@ -115,6 +117,19 @@ def shift_fte(text: str) -> Optional[float]:
     return SHIFT_WORDS.get(re.sub(r"[^a-z]", "", fold(text)))
 
 
+def known_hub(code: str, where: str) -> str:
+    if code not in HUB_NAMES:  # systems send codes, not typed names: a new one is a new hub, not a typo
+        raise ValueError(f"{where}: hub {code!r} is not in the hub list")
+    return code
+
+
+def iso_day(text: str, where: str) -> str:
+    try:
+        return dt.date.fromisoformat(text.strip()).isoformat()
+    except ValueError:  # in any other format, every comparison with this date would be wrong without a sign
+        raise ValueError(f"{where}: {text!r} is not a date written YYYY-MM-DD")
+
+
 def parse_scan_time(text: str) -> tuple:
     text = text.strip()
     if re.match(r"\d{2}/\d{2}/\d{4} ", text):  # day-first: 05/12 is 5 Dec, not 12 May
@@ -125,15 +140,33 @@ def parse_scan_time(text: str) -> tuple:
 
 def read_csv(name: str, raw: Path) -> list:
     with open(raw / name, encoding="utf-8", newline="") as f:
-        return list(csv.DictReader(f))
+        rows = list(csv.DictReader(f))
+    if not rows:  # a cut-off export: stop, or the tools would answer from nothing
+        raise ValueError(f"{name} has no rows")
+    for i, r in enumerate(rows, start=2):
+        if None in r or None in r.values():  # too many or too few cells, such as a file cut off in its last line
+            raise ValueError(f"{name} row {i} does not have {len(rows[0])} columns")
+    return rows
 
 
 def build(db_path: Path = DB_PATH, raw: Path = RAW) -> list:
-    """Rebuild the database from the raw exports. Returns the cleaning log rows."""
+    """Rebuild the database from the raw exports. Returns the cleaning log rows.
+
+    An export that cannot be read stops the build and leaves the last good database in place."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    if db_path.exists():
-        db_path.unlink()
-    db = sqlite3.connect(db_path)
+    new = db_path.with_name(f"{db_path.name}.{os.getpid()}")
+    db = sqlite3.connect(new)
+    try:
+        log = load(db, raw)
+        db.close()
+        new.replace(db_path)
+    finally:
+        db.close()
+        new.unlink(missing_ok=True)
+    return log
+
+
+def load(db: sqlite3.Connection, raw: Path) -> list:
     db.executescript(SCHEMA)
     hits = defaultdict(list)  # rule -> example strings (first few kept)
 
@@ -144,6 +177,10 @@ def build(db_path: Path = DB_PATH, raw: Path = RAW) -> list:
 
     hr = read_csv("shippers_hr.csv", raw)
     for r in hr:
+        where = f"shippers_hr.csv {r['shipper_id']}"
+        known_hub(r["home_hub"], where)
+        for date in ("start_date", "end_date"):
+            r[date] = iso_day(r[date], where) if r[date].strip() else ""
         hit("P1", r["shipper_id"])
         if not r["start_date"]:
             hit("M3", r["shipper_id"])
@@ -155,6 +192,7 @@ def build(db_path: Path = DB_PATH, raw: Path = RAW) -> list:
     # ---- scans --------------------------------------------------------------
     scans = []
     for r in read_csv("scans.csv", raw):
+        known_hub(r["hub_id"], f"scans.csv {r['scan_id']}")
         at, t_rule = parse_scan_time(r["scanned_at"])
         status = "FAILED" if fold(r["status"]).startswith("fail") else "DELIVERED"
         fixed = [t_rule] if t_rule else []
@@ -214,11 +252,19 @@ def build(db_path: Path = DB_PATH, raw: Path = RAW) -> list:
     have = set()
     for r in read_csv("forecast.csv", raw):
         raw_val = r["forecast_parcels"].strip()
+        if not raw_val:  # a blank cell is a missing forecast (M2, below)
+            continue
+        where = f"forecast.csv {r['forecast_date']} {r['hub_id']}"
+        key = (iso_day(r["forecast_date"], where), known_hub(r["hub_id"], where))
+        if key in have:
+            raise ValueError(f"{where}: two forecasts for one hub and day")
+        if not re.fullmatch(r"(\d+|\d{1,3}(,\d{3})+)(\.0{1,2})?", raw_val):  # '1.085' may be 1,085 or about 1
+            raise ValueError(f"{where}: cannot tell what number {raw_val!r} is")
         parcels = int(float(raw_val.replace(",", "")))
         if raw_val != str(parcels):
             hit("N1", f"{r['forecast_date']} {r['hub_id']}: '{raw_val}' -> {parcels}")
-        db.execute("INSERT INTO forecast VALUES (?,?,?,?)", (r["forecast_date"], r["hub_id"], parcels, raw_val))
-        have.add((r["forecast_date"], r["hub_id"]))
+        db.execute("INSERT INTO forecast VALUES (?,?,?,?)", (*key, parcels, raw_val))
+        have.add(key)
     for day in sorted({row[1] for row in roster}):
         for hub in HUB_NAMES:
             if (day, hub) not in have:
@@ -228,7 +274,6 @@ def build(db_path: Path = DB_PATH, raw: Path = RAW) -> list:
            for rule, (src, desc) in RULES.items()]
     db.executemany("INSERT INTO cleaning_log VALUES (?,?,?,?,?)", log)
     db.commit()
-    db.close()
     return log
 
 
@@ -241,7 +286,12 @@ def connect(db_path: Path = DB_PATH) -> sqlite3.Connection:
 
 
 if __name__ == "__main__":
-    for rule, src, n, desc, examples in build():
+    try:
+        log = build()
+    except UNREADABLE as e:
+        raise SystemExit(f"Stopped, an export could not be read: {type(e).__name__}: {e}\n"
+                         "The last good database was not touched, so the agent still answers from it.")
+    for rule, src, n, desc, examples in log:
         print(f"{rule:3} {src:13} {n:6}  {desc}")
         for e in json.loads(examples)[:2]:
             print(f"{'':25}e.g. {e}")
