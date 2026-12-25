@@ -46,12 +46,14 @@ REASON_RULES = [  # checked in order; keywords match at a word start, on accent-
     ("out_of_time", ["het gio", "kip", "qua tai", "out of time"]),
     ("weather", ["mua lon", "mua to", "mua bao", "troi mua", "ngap", "flood", "rain"]),
 ]
+STATUS_WORDS = {"delivered": "DELIVERED", "failed": "FAILED", "fail": "FAILED"}
 SHIFT_WORDS = {"full": 1.0, "fullday": 1.0, "cangay": 1.0,
                "sang": 0.5, "am": 0.5, "morning": 0.5, "chieu": 0.5, "pm": 0.5, "afternoon": 0.5}
 
 RULES = {
     "T1": ("scans", "Old app version writes dd/mm/yyyy HH:MM: parsed day-first, stored as ISO"),
     "S1": ("scans", "Status in mixed case ('failed', 'Fail'): normalised to DELIVERED / FAILED"),
+    "S2": ("scans", "Status that is neither delivered nor failed ('RETURNED'): coded UNKNOWN, left out of every metric"),
     "D1": ("scans", "Same parcel, shipper and status re-uploaded within 5 minutes (offline re-sync): "
                     "first kept, rest flagged and left out of every metric"),
     "R1": ("scans", "Free-text failure reason (Vietnamese, unaccented, English) mapped to a reason code by keyword"),
@@ -196,13 +198,16 @@ def load(db: sqlite3.Connection, raw: Path) -> list:
     for r in read_csv("scans.csv", raw):
         known_hub(r["hub_id"], f"scans.csv {r['scan_id']}")
         at, t_rule = parse_scan_time(r["scanned_at"])
-        status = "FAILED" if fold(r["status"]).startswith("fail") else "DELIVERED"
+        status = STATUS_WORDS.get(fold(r["status"]), "UNKNOWN")
         fixed = [t_rule] if t_rule else []
         if t_rule:
             hit("T1", f"{r['scan_id']}: '{r['scanned_at']}' -> {at.isoformat()}")
         if r["status"] != status:
-            fixed.append("S1")
-            hit("S1", f"{r['scan_id']}: '{r['status']}'")
+            rule = "S2" if status == "UNKNOWN" else "S1"
+            fixed.append(rule)
+            hit(rule, f"{r['scan_id']}: '{r['status']}'")
+            if rule == "S2":
+                unrecognised[rule, "scans", "status", r["status"]] += 1
         code = None
         if status == "FAILED":
             code = reason_code(r["reason_text"])

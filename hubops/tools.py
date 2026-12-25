@@ -79,7 +79,8 @@ def resolve_day(date: str) -> dt.date:
 
 # ---- failed deliveries ------------------------------------------------------
 FD_BY_HUB = """SELECT hub_id, COUNT(*) AS attempts, SUM(status = 'FAILED') AS failed
-FROM scans WHERE duplicate_of IS NULL AND scan_date BETWEEN :start AND :end AND (:hub IS NULL OR hub_id = :hub)
+FROM scans WHERE duplicate_of IS NULL AND status <> 'UNKNOWN' AND scan_date BETWEEN :start AND :end
+  AND (:hub IS NULL OR hub_id = :hub)
 GROUP BY hub_id"""
 FD_REASONS = """SELECT reason_code, COUNT(*) AS n
 FROM scans WHERE duplicate_of IS NULL AND status = 'FAILED' AND scan_date BETWEEN :start AND :end
@@ -87,6 +88,8 @@ FROM scans WHERE duplicate_of IS NULL AND status = 'FAILED' AND scan_date BETWEE
 GROUP BY reason_code ORDER BY n DESC"""
 FD_DUPLICATES = """SELECT COUNT(*) FROM scans
 WHERE duplicate_of IS NOT NULL AND scan_date BETWEEN :start AND :end AND (:hub IS NULL OR hub_id = :hub)"""
+FD_UNKNOWN = """SELECT COUNT(*) FROM scans
+WHERE duplicate_of IS NULL AND status = 'UNKNOWN' AND scan_date BETWEEN :start AND :end AND (:hub IS NULL OR hub_id = :hub)"""
 DATA_RANGE = "SELECT MIN(scan_date), MAX(scan_date) FROM scans"
 
 
@@ -101,7 +104,8 @@ def failed_deliveries(db: sqlite3.Connection, period: str = "last_week", hub: Op
         return rows, attempts, failed
 
     params = {"start": start.isoformat(), "end": end.isoformat(), "hub": hid}
-    trace = {"sql": [FD_BY_HUB, FD_REASONS, FD_DUPLICATES], "params": params, "rules": ["T1", "S1", "D1", "R1", "R2", "R3"]}
+    trace = {"sql": [FD_BY_HUB, FD_REASONS, FD_DUPLICATES, FD_UNKNOWN], "params": params,
+             "rules": ["T1", "S1", "S2", "D1", "R1", "R2", "R3"]}
     rows, attempts, failed = totals(start, end)
     first, last = db.execute(DATA_RANGE).fetchone()
     result = {"period": label, "hub": HUB_NAMES[hid] if hid else "all hubs"}
@@ -138,6 +142,9 @@ def failed_deliveries(db: sqlite3.Connection, period: str = "last_week", hub: Op
     result["data_notes"] = [f"{duplicates} duplicate re-uploaded scans left out (rule D1)",
                             f"{no_reason} failed scans have no reason recorded (rule R2)",
                             f"{unclassified} failed scans have a reason that could not be classified (rule R3)"]
+    unknown = db.execute(FD_UNKNOWN, params).fetchone()[0]
+    if unknown:
+        result["data_notes"].append(f"{unknown} scans have a status that is neither delivered nor failed, not counted (rule S2)")
     if start.isoformat() < first or end.isoformat() > last:
         result["data_notes"].append(f"Scan data only covers {first} to {last}")
     trace["rows"] = attempts

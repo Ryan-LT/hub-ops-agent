@@ -39,6 +39,21 @@ class NewDirt(unittest.TestCase):
         self.addCleanup(db.close)
         return " ".join(tools.run_tool(tool, args, db)[0]["data_notes"])
 
+    def test_an_unknown_status_is_flagged_and_not_counted(self):
+        week = "SELECT COUNT(*) FROM scans WHERE duplicate_of IS NULL AND scan_date BETWEEN '2026-12-14' AND '2026-12-20'"
+        clean.build(self.path, self.raw)
+        before = self.query(week)[0][0]
+
+        def edit(rows):
+            for row, status in zip(rows[-3:], ["RETURNED", "RETURNED", "Delivery failed"]):
+                row[5] = status
+        self.assertEqual(self.change("scans.csv", edit)["S2"], 3)
+        db = clean.connect(self.path)
+        self.addCleanup(db.close)
+        self.assertEqual(tools.run_tool("failed_deliveries", {}, db)[0]["attempts"], before - 3)
+        self.assertIn("3 scans have a status that is neither", self.notes("failed_deliveries"))
+        self.assertIn(("S2", "RETURNED", 2), self.query("SELECT rule, value, rows FROM unrecognised"))
+
     def test_unknown_roster_words_are_listed_with_their_count(self):
         def edit(rows):
             rows[2][1], rows[3][3], rows[4][3] = "Tan Binh", "ca tối", "ca tối"
