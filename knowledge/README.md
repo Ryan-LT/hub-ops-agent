@@ -20,7 +20,7 @@ only chooses a playbook, in one short call before anything else, and writes up w
   overloaded" is a comparison, and comparisons are what small models get wrong. Code makes it, the same way
   every time.
 - **The words stay human.** An expert edits `expert_says`, the threshold and the next step without touching
-  Python. The checks use a tiny grammar (`short_by > 2`, `rate > target`); anything else fails at load.
+  Python. The checks use a tiny grammar (`short_by > 0`, `rate > target`); anything else fails at load.
 - **Missing data is never guessed.** If a fact is missing (Binh Thanh has no forecast), the rules that need it are
   listed as not checked instead of firing or staying silent.
 - **Every number in a finding is a fact from the data or a handbook constant.** The unit tests check this, and the

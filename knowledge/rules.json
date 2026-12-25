@@ -10,8 +10,8 @@
   },
   {
     "id": "short_tomorrow",
-    "expert_says": "A hub more than 2 shippers short for tomorrow must escalate today, while the city pool still has people.",
-    "when": ["short_by > 2"],
+    "expert_says": "A hub short for tomorrow acts today, while the city pool still has people. More than 2 short, the handbook says it must.",
+    "when": ["short_by > 0"],
     "severity": 3,
     "finding": "{short_by} shippers short for tomorrow ({confirmed} confirmed, {required} required).",
     "next_step": "Request part-time shippers from the city pool by 15:00 today. If the pool cannot cover it, agree with the area manager which routes move to the next day, before 18:00.",

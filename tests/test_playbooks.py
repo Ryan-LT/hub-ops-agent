@@ -38,6 +38,12 @@ class Playbooks(unittest.TestCase):
         self.assertEqual([h["hub"] for h in self.review["hubs"]][::3], ["Thu Duc", "District 7"])
         self.assertEqual(self.review["hubs"][0]["findings"][0]["severity"], "act today")
 
+    def test_a_hub_one_shipper_short_is_not_left_out(self):
+        for name in ("short_tomorrow", "tight_tomorrow"):
+            fires = [n for n in (0, 1, 2, 3) if playbooks.check(playbooks.RULES[name], {
+                **dict.fromkeys(playbooks.FACT_NAMES), "short_by": n, "below_target_by": n + 2})]
+            self.assertEqual(fires, [1, 2, 3] if name == "short_tomorrow" else [0])
+
     def test_single_hub_matches_the_review(self):
         one, _ = tools.run_tool("run_playbook", {"name": "diagnose_hub", "hub": "Thủ Đức"}, self.db)
         self.assertEqual(one["findings"], self.hubs["Thu Duc"]["findings"])
