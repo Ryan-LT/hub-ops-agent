@@ -23,7 +23,8 @@ SEVERITY = {3: "act today", 2: "this week", 1: "watch"}
 CHECK = re.compile(r"^([a-z_]+) (>=|<=|==|!=|>|<) ([a-z_]+|-?\d+(?:\.\d+)?)$")
 OPS = {">=": operator.ge, "<=": operator.le, "==": operator.eq, "!=": operator.ne, ">": operator.gt, "<": operator.lt}
 OUT_OF_TIME = "shipper ran out of time"
-NOTE = ("Findings are listed most urgent first: report every 'act today' finding with its next step, even when "
+NOTE = ("The first sentence of the answer gives the rate last week, the rate the week before and the change, as in the "
+        "headline. Findings are listed most urgent first: report every 'act today' finding with its next step, even when "
         "the question is about something else. They come from the expert rules in knowledge/rules.json, applied by code. "
         "Next steps are recommendations for the hub manager to approve: the agent does not act on them.")
 
@@ -61,6 +62,16 @@ def facts(steps: dict, hub: str) -> dict:
 
 
 FACT_NAMES = set(facts({}, ""))
+
+
+def headline(f: dict) -> str:
+    """The rate in one sentence: left to pick it out of the facts, qwen3:8b explained a rise without saying to what."""
+    if f["rate"] is None:
+        return "No deliveries last week."
+    moved = f["rate_change"]
+    change = ("" if moved is None else ", the same as the week before" if moved == 0 else
+              f", {'up' if moved > 0 else 'down'} {abs(moved)} points from {f['rate_prev']}% the week before")
+    return f"{f['rate']}% of deliveries failed last week{change}. The target is {f['target']}%."
 
 
 def check(rule: dict, f: dict) -> Optional[bool]:
@@ -117,7 +128,7 @@ def _diagnose(db, play: dict, hid: str, run_tool: Callable, cache: dict) -> dict
     priority = sum(x["severity"] for x in findings)
     for x in findings:
         x["severity"] = SEVERITY[x["severity"]]
-    return {"hub": HUB_NAMES[hid], "priority": priority, "findings": findings or "nothing flagged by the rules",
+    return {"hub": HUB_NAMES[hid], "headline": headline(f), "priority": priority, "findings": findings or "nothing flagged by the rules",
             "facts": {k: v for k, v in f.items() if v is not None}, "not_checked_missing_data": not_checked}
 
 

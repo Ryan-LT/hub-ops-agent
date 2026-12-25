@@ -30,6 +30,14 @@ class Playbooks(unittest.TestCase):
         self.assertEqual(self.fired("Binh Thanh"), {"above_target", "no_forecast"})
         self.assertEqual(self.fired("District 7"), set())
 
+    def test_the_headline_says_the_rate_and_how_it_moved(self):
+        self.assertEqual(self.hubs["Thu Duc"]["headline"], "18.9% of deliveries failed last week, up 3.5 points from 15.4% "
+                                                           "the week before. The target is 10.0%.")
+        f = {**playbooks.facts({}, ""), "rate": 9.0, "target": 10.0}
+        self.assertEqual(playbooks.headline(f), "9.0% of deliveries failed last week. The target is 10.0%.")  # nothing to compare with
+        self.assertIn("the same as the week before", playbooks.headline({**f, "rate_change": 0.0, "rate_prev": 9.0}))
+        self.assertEqual(playbooks.headline(playbooks.facts({}, "")), "No deliveries last week.")
+
     def test_missing_forecast_means_not_checked_never_guessed(self):
         self.assertIn("short_tomorrow", self.hubs["Binh Thanh"]["not_checked_missing_data"])
         self.assertNotIn("short_by", self.hubs["Binh Thanh"]["facts"])
