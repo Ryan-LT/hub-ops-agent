@@ -199,6 +199,11 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
                 "output_tokens": resp.get("eval_count"),
                 "tool_calls": [tc["function"] for tc in msg.get("tool_calls") or []] or None,
                 "content": strip_think(msg.get("content", "")) or None}
+        before = next((s for s in reversed(steps) if s["type"] == kind), {})
+        if (step["content"] and step["tool_calls"] and all(step[k] == before.get(k) for k in ("content", "tool_calls"))
+                and "error" not in calls[-1]["result"]):
+            # stuck: qwen3.8:27b wrote a right answer beside the same lookup, again and again, up to the step limit
+            step["tool_calls"], msg = None, {"role": "assistant", "content": step["content"]}
         steps.append(step)
         log.info("%s %s %.2fs tokens=%s/%s tool_calls=%s", trace_id, kind, step["seconds"], step["prompt_tokens"],
                  step["output_tokens"], [t["name"] for t in step["tool_calls"] or []])

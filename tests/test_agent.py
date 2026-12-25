@@ -103,6 +103,13 @@ class AgentLoop(unittest.TestCase):
             self.assertEqual(res["model_calls"], agent.MAX_STEPS)  # and no rewrite of the agent's own message
             self.assertIn("could not finish", res["answer"])
 
+    def test_an_answer_written_beside_the_same_lookup_again_is_taken(self):
+        stuck = {**call("early_attrition"), "content": "In October 26.3% left within 30 days."}
+        res = self.ask(scripted(call("early_attrition"), stuck))
+        self.assertEqual((res["answer"], res["model_calls"]), (stuck["content"], 3))
+        lost = {**call("staffing_gap", hub="Hue"), "content": "Let me look that up."}
+        self.assertIn("could not finish", self.ask(scripted(lost))["answer"])
+
     def test_an_empty_reply_is_never_the_answer(self):
         res = self.ask(scripted(call("early_attrition"), {"content": ""}, {"content": "It is rising."}))
         self.assertEqual(res["answer"], "It is rising.")
