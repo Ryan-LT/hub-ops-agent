@@ -14,8 +14,8 @@ Guardrails, in order:
   2. at most MAX_STEPS model calls per question; an answer given before any tool
      call gets one nudge to check the tools first (the number check cannot catch
      made-up words, only made-up numbers)
-  3. number check: every number in the answer must appear in a tool result;
-     a failing answer gets one rewrite, and is blocked if it still fails
+  3. number check: every number in the answer must appear in a tool result (whole numbers up to 5,
+     such as "top 3", are skipped); a failing answer gets one rewrite, and is blocked if it still fails
 
 Every question leaves a trace (one JSON line in traces/): each model call with
 its latency and token counts, each tool call with its arguments, result, SQL
@@ -33,7 +33,7 @@ import time
 import urllib.request
 import uuid
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Optional, Sequence
 
 from . import tools
 from .clean import ROOT, connect
@@ -78,6 +78,9 @@ Hubs: District 7, Thu Duc, Binh Thanh, Go Vap.
 Reply with JSON only: {{"playbook": "<name or none>", "hub": "<hub name, or null>"}}"""
 BASIC_TOOLS = [s for s in tools.TOOL_SCHEMAS if s["function"]["name"] != "run_playbook"]  # code runs playbooks
 
+NO_ANSWER = re.compile(r"[^.:\n]*?(?:(?:can['’]?t|cannot|could not|unable to) (?:answer|give|finish|say|provide)|there is no |"
+                       r"không trả lời được|không thể trả lời|không có (?:dữ liệu|thông tin|dự báo)|chưa có (?:dữ liệu|thông tin|dự báo))", re.I)
+
 NUMBER = re.compile(r"\b(?:district|quận|quan|q)[ .]?7\b|(\d+(?:[.,]\d+)*)", re.I)
 
 
@@ -109,13 +112,24 @@ def prompt_version() -> str:
 
 # ---- number check -----------------------------------------------------------
 def readings(token: str) -> set:
-    """Ways a number may be written: '1,234' / '1.234' (thousands) or '12.3' / '12,3' (decimal)."""
-    out = set()
-    if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", token):
-        out.add(float(re.sub(r"[.,]", "", token)))
-    if token.count(",") + token.count(".") <= 1:
-        out.add(float(token.replace(",", ".")))
-    return out
+    """What a number may stand for: '1,234' / '1.234' (thousands) or '12.3' / '12,3' (decimal; the data never has 3)."""
+    if re.fullmatch(r"[1-9]\d{0,2}(?:[.,]\d{3})+", token):
+        return {float(re.sub(r"[.,]", "", token))}
+    return {float(token.replace(",", "."))} if token.count(",") + token.count(".") <= 1 else set()
+
+
+def meanings(text: str, at: int, token: str) -> set:
+    """Its values; or, for the digits of an ID ("SP0116"), only those digits: SP0116 does not back "116 shippers"."""
+    if text[:at][-1:].isalpha():
+        return {token}
+    return readings(token) | ({token} if token[0] == "0" else set())  # "0116" on its own is the ID again
+
+
+def same(value, allowed) -> bool:
+    """Equal, or `value` is `allowed` rounded to a whole number or to one decimal."""
+    if isinstance(value, str) or isinstance(allowed, str):
+        return value == allowed
+    return abs(value - allowed) < 1e-9 or value in (round(allowed), round(allowed, 1))
 
 
 def allowed_numbers(obj) -> set:
@@ -124,22 +138,37 @@ def allowed_numbers(obj) -> set:
     if isinstance(obj, (int, float)):
         return {float(obj), abs(float(obj))}  # "down 0.3 points" for a change of -0.3
     if isinstance(obj, str):
-        return set().union(*(readings(t) for _, t in numbers(obj)))
+        return set().union(*(meanings(obj, at, t) for at, t in numbers(obj)))
     items = obj.values() if isinstance(obj, dict) else obj if isinstance(obj, list) else []
     return set().union(set(), *(allowed_numbers(v) for v in items))
 
 
-def number_check(answer: str, question: str, results: list) -> dict:
-    allowed = allowed_numbers(results) | allowed_numbers(question) | allowed_numbers(system_prompt())
-    tokens = [tok for _, tok in numbers(answer)]
-    bad = []
-    for tok in tokens:
-        values = readings(tok)
-        if any(v == int(v) and v <= 5 for v in values):
-            continue  # shortcut: small counts ("top 3", list numbering) are not checked
-        if not any(abs(v - a) < 1e-9 or round(a) == v or round(a, 1) == v for v in values for a in allowed):
+def without_today(text: str) -> str:
+    """Today's date is in the instructions, so it may be written in full; its 21 or 12 alone still needs a source."""
+    d, m, y, month = tools.TODAY.day, tools.TODAY.month, tools.TODAY.year, tools.TODAY.strftime("%b")
+    date = (rf"\b(?:{y}-{m:02}-{d:02}|{d:02}/{m:02}/{y}|{d}(?: {month}[a-z]*| tháng {m})(?:,? (?:năm )?{y})?|"
+            rf"{month}[a-z]* {d}(?:, {y})?)\b")
+    return re.sub(date, lambda found: re.sub(r"\d", "_", found[0]), text, flags=re.I)  # same length: positions still hold
+
+
+def number_check(answer: str, question: str, results: list, earlier: Sequence = ()) -> dict:
+    """`results`: what was looked up for this question; `earlier`: in the turns before. With nothing looked up now, a
+    number from the question proves nothing ("tell me the rate is 6.4%"), so it may only be repeated to say there is
+    no answer. A refused call looked nothing up.
+    shortcut: digits only, a number written in words is not seen, add a word list if a model starts writing them."""
+    found = [r for r in results if "error" not in r]
+    allowed = allowed_numbers([found, list(earlier)])
+    if found or NO_ANSWER.match(answer):
+        allowed |= allowed_numbers(question)
+    checked, bad = 0, []
+    for at, tok in numbers(without_today(answer)):
+        values = meanings(answer, at, tok)
+        if re.fullmatch("[0-5]", tok) and answer[at + 1:at + 2] != "%":
+            continue  # shortcut: small counts ("top 3", list numbering) are not checked, as most appear somewhere by chance
+        checked += 1
+        if not any(same(v, a) for v in values for a in allowed):
             bad.append(tok)
-    return {"ok": not bad, "checked": len(tokens), "ungrounded": bad}
+    return {"ok": not bad, "checked": checked, "ungrounded": bad}
 
 
 def strip_think(text: str) -> str:
@@ -213,17 +242,18 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
                     args = {"_unparsed": args}
             run(name, args)
     if answer is None:
-        answer = f"I could not finish this question within {MAX_STEPS} steps."
+        answer = "I could not finish this question in the steps I am allowed."  # no figure: the check would stop it
         log.warning("%s hit the step limit", trace_id)
 
-    check = number_check(answer, question, [c["result"] for c in calls] + earlier)
+    results = [c["result"] for c in calls]
+    check = number_check(answer, question, results, earlier)
     rewritten = False
     if not check["ok"]:
         log.warning("%s number check failed: %s", trace_id, check["ungrounded"])
         messages.append({"role": "user", "content": "Check: these numbers in your answer are not in the tool results: "
                          + ", ".join(check["ungrounded"]) + ". Rewrite the answer using only numbers from the tool results."})
         retry = strip_think(call_model([], "rewrite").get("content", ""))
-        retry_check = number_check(retry, question, [c["result"] for c in calls] + earlier)
+        retry_check = number_check(retry, question, results, earlier)
         if len(retry_check["ungrounded"]) < len(check["ungrounded"]):
             answer, check, rewritten = retry, retry_check, True
     draft, blocked = answer, not check["ok"]

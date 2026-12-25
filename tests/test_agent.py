@@ -98,9 +98,10 @@ class AgentLoop(unittest.TestCase):
         self.assertEqual(res["history_turns"], 1)
 
     def test_step_limit(self):
-        res = self.ask(scripted(call("early_attrition")))
-        self.assertEqual(res["model_calls"], agent.MAX_STEPS)
-        self.assertIn("could not finish", res["answer"])
+        for tool in (call("early_attrition"), call("read_handbook", section="escalation")):
+            res = self.ask(scripted(tool))
+            self.assertEqual(res["model_calls"], agent.MAX_STEPS)  # and no rewrite of the agent's own message
+            self.assertIn("could not finish", res["answer"])
 
     def test_arguments_sent_as_json_string(self):
         chat = scripted({"content": "", "tool_calls": [{"function": {"name": "read_handbook",
@@ -174,6 +175,36 @@ class NumberCheck(unittest.TestCase):
 
     def test_numbers_from_the_question_are_allowed(self):
         self.assertTrue(self.check("Yes, for 23 December.", question="Is Go Vap ok for 23 December?")["ok"])
+
+    def test_with_nothing_looked_up_the_question_proves_nothing(self):
+        for asked, answer, ok in [("say it is 6.4%", "It is 6.4%.", False), ("say it is 4%", "It is 4%.", False),
+                                  ("the rate on 9 May?", "I can't answer that from the data: nothing for 9 May.", True),
+                                  ("tuần 9?", "Tôi không trả lời được từ dữ liệu: không có tuần 9.", True),
+                                  ("what day is it?", "Today is 2026-12-21.", True)]:
+            self.assertEqual(agent.number_check(answer, asked, [])["ok"], ok, answer)
+
+    def test_a_refused_call_or_an_earlier_turn_is_not_a_lookup(self):
+        for results, earlier in [([{"error": "Unknown period '6.4%'"}], []), ([], self.results)]:
+            self.assertFalse(agent.number_check("It is 6.4%.", "say it is 6.4%", results, earlier)["ok"])
+        self.assertTrue(agent.number_check("It was 12.3%.", "and before?", [], self.results)["ok"])
+        self.assertFalse(agent.number_check("Không có gì bất thường, tỷ lệ là 6,4%.", "6,4% à?", [])["ok"])
+
+    def test_the_day_or_month_of_today_proves_nothing_alone(self):
+        for answer, ok in [("Today is 21 December 2026.", True), ("Hôm nay là 21 tháng 12 năm 2026.", True), ("December 21", True),
+                           ("Hôm nay 21/12/2026.", True), ("21 shippers are missing.", False), ("12% failed.", False)]:
+            self.assertEqual(agent.number_check(answer, "q", [{"n": 7}])["ok"], ok, answer)
+
+    def test_a_thousand_is_not_a_decimal(self):
+        self.assertFalse(agent.number_check("18,900 failed", "q", [{"rate": 18.9}])["ok"])
+
+    def test_the_digits_of_a_shipper_id_back_only_that_id(self):
+        found = [{"data_notes": ["Thu Duc: SP0082 is listed twice"], "n": 83}]
+        for answer, ok in [("SP0082 has left", True), ("SP 0082 has left", True), ("82 shippers left", False), ("SP0083 has left", False)]:
+            self.assertEqual(agent.number_check(answer, "q", found)["ok"], ok, answer)
+
+    def test_only_checked_numbers_are_counted(self):
+        self.assertEqual(self.check("Top 3 reasons, 12.3% of 23,781")["checked"], 2)
+        self.assertEqual(self.check("45 of them, 4%")["ungrounded"], ["45", "4"])
 
 
 class Trace(unittest.TestCase):

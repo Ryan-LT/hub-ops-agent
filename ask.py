@@ -50,7 +50,7 @@ def show(res: dict, sql: bool) -> None:
                 print(textwrap.indent(q, "       | "))
     nc = res["number_check"]
     verdict = "all found in tool results" if nc["ok"] else "NOT found in tool results: " + ", ".join(nc["ungrounded"])
-    print(f"  number check: {nc['checked']} number(s) in the answer, {verdict}"
+    print(f"  number check: {nc['checked']} number(s) checked, {verdict}"
           + (" (after one rewrite)" if res["rewritten"] else ""))
     print(f"  {res['model']} · {res['model_calls']} model call(s) · {res['tokens']['prompt']:,} prompt + "
           f"{res['tokens']['output']:,} output tokens · {res['seconds']} s · trace {res['trace_id']}\n")
