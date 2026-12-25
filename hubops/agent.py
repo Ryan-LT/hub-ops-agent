@@ -11,9 +11,10 @@ questions that need one tool (run 5 measured that cost).
 
 Guardrails, in order:
   1. tools are fixed, read-only queries; bad arguments come back as an error the model can fix
-  2. at most MAX_STEPS model calls per question; an answer given before any tool
-     call gets one nudge to check the tools first (the number check cannot catch
-     made-up words, only made-up numbers)
+  2. at most MAX_STEPS turns per question; an answer given before any tool call is
+     sent back once (the number check cannot catch made-up words, only made-up
+     numbers): if a handbook section fits the question, code opens it for the
+     model, else the model is reminded to use a tool
   3. number check: every number in the answer must appear in a tool result (whole numbers up to 5,
      such as "top 3", are skipped); a failing answer gets one rewrite, and is blocked if it still fails
 
@@ -76,6 +77,17 @@ Examples:
 - "Is Binh Thanh short of shippers tomorrow?" -> none
 Hubs: District 7, Thu Duc, Binh Thanh, Go Vap.
 Reply with JSON only: {{"playbook": "<name or none>", "hub": "<hub name, or null>"}}"""
+
+SECTION = """Match the question to the section of the company handbook that answers it, or to none.
+- staffing: how many parcels one shipper handles a day, how many shippers a hub needs, the buffer for no-shows
+- escalation: what a hub must do when it is short of shippers, and by what time
+- failed_deliveries: what counts as a failed delivery, and the target
+- reason_codes: what each failure reason means
+- onboarding: how new shippers are trained and followed up
+
+The handbook holds rules and definitions, never figures about the past or the future. Choose "none" for a result,
+a forecast, pay, customers, named people, or anything not listed above.
+Reply with JSON only: {"section": "<name or none>"}"""
 BASIC_TOOLS = [s for s in tools.TOOL_SCHEMAS if s["function"]["name"] != "run_playbook"]  # code runs playbooks
 
 NO_ANSWER = re.compile(r"[^.:\n]*?(?:(?:can['’]?t|cannot|could not|unable to) (?:answer|give|finish|say|provide)|there is no |"
@@ -114,8 +126,8 @@ def system_prompt() -> str:
 
 
 def prompt_version() -> str:
-    """Changes whenever the system prompt or a tool schema changes; stored with every trace and eval run."""
-    blob = SYSTEM + FIND + json.dumps(tools.TOOL_SCHEMAS, sort_keys=True)
+    """Changes whenever a prompt or a tool schema changes; stored with every trace and eval run."""
+    blob = SYSTEM + FIND + SECTION + json.dumps(tools.TOOL_SCHEMAS, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()[:8]
 
 
@@ -238,9 +250,15 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         msg = call_model(BASIC_TOOLS, "model")
         messages.append({k: msg[k] for k in ("role", "content", "tool_calls") if k in msg})
         if not msg.get("tool_calls"):
-            if not calls and not nudged:  # answered from memory: ask once to check the tools first
+            if not calls and not nudged:  # answered from memory
                 nudged = True
-                log.info("%s answered without a tool: nudging once", trace_id)
+                log.info("%s answered without a tool: sent back once", trace_id)
+                section = find_section(question, model, chat, steps, trace_id)
+                if section:  # a reminder alone is not enough: qwen3:8b often repeats its guess, so the guess is dropped
+                    messages[-1] = {"role": "assistant", "content": "", "tool_calls": [
+                        {"function": {"name": "read_handbook", "arguments": {"section": section}}}]}
+                    run("read_handbook", {"section": section})
+                    continue
                 messages.append({"role": "user", "content": "You have not called any tool. If one of the tools can "
                                  "answer this, call it now. If none can, give your answer again."})
                 continue
@@ -294,26 +312,37 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
     return res
 
 
-def find_playbook(question: str, model: str, chat: Callable, steps: list, trace_id: str) -> Optional[dict]:
-    """One short model call with no tools: which playbook fits, if any. Returns run_playbook's arguments, or None
-    when nothing fits, the reply is not JSON, or the playbook cannot run (a diagnosis with no hub named)."""
-    listing = "\n".join(f"- {n}: {p['use_when']}" for n, p in PLAYBOOKS.items())
+def choose(kind: str, prompt: str, question: str, model: str, chat: Callable, steps: list) -> dict:
+    """One short model call with no tools that replies in JSON. {} when the reply is not JSON."""
     t0 = time.time()
-    resp = chat([{"role": "system", "content": FIND.format(playbooks=listing)}, {"role": "user", "content": question}],
-                [], model)
+    resp = chat([{"role": "system", "content": prompt}, {"role": "user", "content": question}], [], model)
     content = strip_think(resp["message"].get("content", ""))
-    steps.append({"type": "find", "seconds": round(time.time() - t0, 2), "prompt_tokens": resp.get("prompt_eval_count"),
-                  "output_tokens": resp.get("eval_count"), "tool_calls": None, "content": content or None})
+    steps.append({"type": kind, "seconds": round(time.time() - t0, 2), **usage(resp), "tool_calls": None,
+                  "content": content or None})
     m = re.search(r"\{.*\}", content, re.S)
     try:
-        choice = json.loads(m.group()) if m else {}
+        return {k: v for k, v in json.loads(m.group()).items() if isinstance(v, str)} if m else {}
     except json.JSONDecodeError:
-        choice = {}
+        return {}
+
+
+def find_section(question: str, model: str, chat: Callable, steps: list, trace_id: str) -> Optional[str]:
+    """Which handbook section answers the question, if any."""
+    section = choose("section", SECTION, question, model, chat, steps).get("section")
+    log.info("%s handbook section: %s", trace_id, section)
+    return section if section in tools.handbook_sections() else None
+
+
+def find_playbook(question: str, model: str, chat: Callable, steps: list, trace_id: str) -> Optional[dict]:
+    """Which playbook fits, if any. Returns run_playbook's arguments, or None when nothing fits or the playbook
+    cannot run (a diagnosis with no hub, or one it does not know)."""
+    listing = "\n".join(f"- {n}: {p['use_when']}" for n, p in PLAYBOOKS.items())
+    choice = choose("find", FIND.format(playbooks=listing), question, model, chat, steps)
     name, hub = choice.get("playbook"), choice.get("hub")
     hub = hub if isinstance(hub, str) and hub.lower() not in ("", "null", "none") else None
     needs_hub = "steps" in PLAYBOOKS.get(name, {})  # the review covers every hub
     if name not in PLAYBOOKS or (needs_hub and not hub):
-        log.info("%s playbook: none (%r)", trace_id, content[:80])
+        log.info("%s playbook: none", trace_id)
         return None
     log.info("%s playbook: %s hub=%s", trace_id, name, hub)
     return {"name": name, **({"hub": hub} if needs_hub else {})}

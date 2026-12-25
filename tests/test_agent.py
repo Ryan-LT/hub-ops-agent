@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from hubops import agent  # noqa: E402
+from hubops import agent, tools  # noqa: E402
 from hubops.clean import connect  # noqa: E402
 
 
@@ -65,16 +65,29 @@ class AgentLoop(unittest.TestCase):
         self.assertNotIn("It is 99.9%", res["answer"])
         self.assertEqual(res["draft"], "Still 99.9%.")  # the last draft, so the numbers named are the last ones checked
 
+    def test_answer_from_memory_is_replaced_by_the_handbook_section(self):
+        chat = scripted({"content": "One shipper handles 150 parcels."}, {"content": '{"section": "staffing"}'},
+                        {"content": "One shipper handles 40 delivery attempts a day."})
+        res = self.ask(chat)
+        self.assertEqual(res["tool_calls"][0]["args"], {"section": "staffing"})
+        self.assertNotIn("150", json.dumps(chat.sent[2]["messages"]))  # the guess is gone, so it cannot be repeated
+        self.assertEqual([s["type"] for s in res["steps"]], ["model", "section", "tool", "model"])
+        self.assertTrue(res["number_check"]["ok"])
+
+    def test_every_handbook_section_can_be_picked(self):
+        for section in agent.tools.handbook_sections():
+            self.assertIn(f"\n- {section}: ", agent.SECTION)
+
     def test_a_hub_name_is_not_a_figure(self):
         self.assertEqual(agent.numbers("District 7, Quận 7, Q7 and HUB-Q7 are 7.5 short"), [(38, "7.5")])
         self.assertFalse(agent.number_check("Thu Duc is short by 7.", "", [{"hub": "District 7"}])["ok"])
         self.assertTrue(agent.number_check("District 7 is short by 7.", "", [{"hub": "District 7", "short_by": 7}])["ok"])
 
     def test_answer_before_any_tool_gets_one_nudge(self):
-        chat = scripted({"content": "One shipper handles 150 parcels."}, call("read_handbook", section="staffing"),
-                        {"content": "One shipper handles 40 delivery attempts a day."})
+        chat = scripted({"content": "I think it is 150."}, {"content": '{"section": "none"}'},
+                        call("read_handbook", section="staffing"), {"content": "One shipper handles 40 delivery attempts a day."})
         res = self.ask(chat)
-        self.assertIn("You have not called any tool", chat.sent[1]["messages"][-1]["content"])
+        self.assertIn("You have not called any tool", chat.sent[2]["messages"][-1]["content"])
         self.assertEqual([c["tool"] for c in res["tool_calls"]], ["read_handbook"])
         self.assertTrue(res["number_check"]["ok"])
 
@@ -146,6 +159,13 @@ class AgentLoop(unittest.TestCase):
                 res = agent.ask("q", chat=chat, db=self.db, save_trace=False)
                 self.assertEqual([c["tool"] for c in res["tool_calls"]], ["read_handbook"])
                 self.assertEqual(res["steps"][0]["type"], "find")
+
+    def test_a_malformed_choice_is_no_choice(self):
+        for reply in ('{"playbook": ["diagnose_hub"], "hub": "Thu Duc"}', '{"playbook": "diagnose_hub", "hub": ["Thu Duc"]}', "{oops}"):
+            chat = lambda *a: {"message": {"content": reply}}
+            self.assertIsNone(agent.find_playbook("q", "m", chat, [], "t"), reply)
+            self.assertIsNone(agent.find_section("q", "m", lambda *a: {"message": {"content": '{"section": ["staffing"]}'}}, [], "t"))
+        self.assertIn("error", tools.run_tool("staffing_gap", ["tomorrow"], None)[0])
 
     def test_review_needs_no_hub(self):
         chat = scripted({"content": '{"playbook": "monday_review", "hub": "Go Vap"}'}, {"content": "Thu Duc first."})
