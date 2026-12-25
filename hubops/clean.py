@@ -354,7 +354,7 @@ def connect(db_path: Path = DB_PATH) -> sqlite3.Connection:
             build(db_path, RAW)
         except UNREADABLE as e:
             logging.getLogger("hubops").error("kept the last good database, an export could not be read: %s: %s", type(e).__name__, e)
-    db = sqlite3.connect(db_path)
+    db = sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)  # SQLite itself refuses any write
     db.row_factory = sqlite3.Row
     return db
 
