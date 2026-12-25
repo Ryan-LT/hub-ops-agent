@@ -1,9 +1,11 @@
 """Dirt the rules have never seen: it must be flagged, said in the answer, or stop the build. Never guessed, never hidden."""
 import csv
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -81,6 +83,27 @@ class NewDirt(unittest.TestCase):
             (self.raw / name).write_bytes(good)
             self.assertEqual(self.query("SELECT COUNT(*) FROM scans"), scans)
         self.assertEqual([f.name for f in self.raw.glob("test.db*")], ["test.db"])
+
+    def test_an_edited_export_is_cleaned_again_before_the_next_answer(self):
+        count = "SELECT COUNT(*) FROM scans"
+        with mock.patch.multiple(clean, DB_PATH=self.path, RAW=self.raw):
+            rows = self.query(count)[0][0]
+            scans = self.raw / "scans.csv"
+            whole = scans.read_bytes()
+            newer = self.path.stat().st_mtime + 5
+            scans.write_text("\n".join(scans.read_text(encoding="utf-8").splitlines()[:-1]) + "\n", encoding="utf-8")
+            os.utime(scans, (newer, newer))
+            self.assertEqual(self.query(count)[0][0], rows - 1)
+            older = self.raw / "older.csv"  # an export written before the last build, put in place after it
+            older.write_bytes(whole)
+            os.utime(older, (1, 1))
+            os.utime(self.path)
+            older.replace(scans)
+            self.assertEqual(self.query(count)[0][0], rows)
+            scans.write_text("broken", encoding="utf-8")
+            os.utime(scans, (newer * 2, newer * 2))
+            with self.assertLogs("hubops", "ERROR"):  # and the last good database still answers
+                self.assertEqual(self.query(count)[0][0], rows)
 
     def test_a_blank_forecast_is_a_missing_one(self):
         def edit(rows):

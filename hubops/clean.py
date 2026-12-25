@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -338,9 +339,21 @@ def load(db: sqlite3.Connection, raw: Path) -> list:
     return log
 
 
+def changed(path: Path) -> float:
+    """When a file was last written, or put in its place: an older file copied over it keeps its old write time."""
+    s = path.stat()
+    return max(s.st_mtime, s.st_ctime)
+
+
 def connect(db_path: Path = DB_PATH) -> sqlite3.Connection:
+    """The cleaned database, built again first when an export or a rule has changed since the last build."""
     if not db_path.exists():
-        build(db_path)
+        build(db_path, RAW)
+    elif db_path == DB_PATH and max(map(changed, [*RAW.glob("*.csv"), Path(__file__)])) > db_path.stat().st_mtime:
+        try:
+            build(db_path, RAW)
+        except UNREADABLE as e:
+            logging.getLogger("hubops").error("kept the last good database, an export could not be read: %s: %s", type(e).__name__, e)
     db = sqlite3.connect(db_path)
     db.row_factory = sqlite3.Row
     return db
