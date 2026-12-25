@@ -1,8 +1,10 @@
-trace 490ea212daba  2026-12-20T11:04:59  model qwen3:8b  prompt 53e641c1  data date 2026-12-21
+trace a9de643f9908  2026-12-22T20:11:54  model qwen3:8b  prompt 70e1e202  data date 2026-12-21
 Q: Which hubs are short of shippers tomorrow?
 
-1. model calls staffing_gap({"date": "tomorrow", "hub": "all"})  7.02 s, 1057 prompt / 28 output tokens
-2. tool staffing_gap({"date": "tomorrow", "hub": "all"})  0.001 s
+1. find picks a playbook  0.42 s, 293 prompt / 13 output tokens
+     {"playbook": "none", "hub": null}
+2. model calls staffing_gap({"hub": "all", "date": "tomorrow"})  0.76 s, 1057 prompt / 28 output tokens
+3. tool staffing_gap({"hub": "all", "date": "tomorrow"})  0.0 s
      {
       "date": "2026-12-22 (tomorrow, Tuesday)",
       "standard": "40 parcels per shipper per day, 10% buffer",
@@ -44,7 +46,7 @@ Q: Which hubs are short of shippers tomorrow?
         "target_with_buffer": 27,
         "short_by": 0,
         "below_target_by": 3,
-        "status": "tight"
+        "status": "tight: 24.5 confirmed is enough for the 24 required, but 3 below the target of 27"
        }
       ],
       "short_hubs": [
@@ -64,20 +66,20 @@ Q: Which hubs are short of shippers tomorrow?
        "Thu Duc: 1 roster row(s) with no shift, not counted (rule M1)",
        "Binh Thanh: no parcel forecast for 2026-12-22, so its need is not estimated (rule M2)",
        "Go Vap: 1 roster row(s) with no shift, not counted (rule M1)",
-       "Binh Thanh: roster row for 'SP0116' left out, HR says the shipper has left (rule C1)",
-       "Go Vap: roster row for 'SP0156' left out, HR says the shipper has left (rule C1)",
-       "Go Vap: roster row for 'SP0252' left out, shipper ID not in HR (rule C2)",
-       "Thu Duc: roster row for 'SP0221' left out, shipper ID not in HR (rule C2)",
-       "Thu Duc: roster row for 'SP0082' left out, listed twice, counted once (rule U1)",
-       "District 7: roster row for 'SP0014' left out, listed twice, counted once (rule U1)"
+       "Binh Thanh: SP0116 is on the roster but HR says they have left, so not counted (rule C1)",
+       "Go Vap: SP0156 is on the roster but HR says they have left, so not counted (rule C1)",
+       "Go Vap: SP0252 is on the roster but not in HR, so not counted (rule C2)",
+       "Thu Duc: SP0221 is on the roster but not in HR, so not counted (rule C2)",
+       "Thu Duc: SP0082 is listed twice, counted once (rule U1)",
+       "District 7: SP0014 is listed twice, counted once (rule U1)"
       ]
      }
-3. model answers  4.83 s, 1732 prompt / 87 output tokens
+4. model answers  4.88 s, 1738 prompt / 80 output tokens
      Thu Duc is short of shippers tomorrow.
 
-     - **Short hubs**: Thu Duc (short by 7 shippers)
-     - **Tight hubs**: Go Vap (below target by 3)
-     - **No forecast**: Binh Thanh (no parcel forecast for 2026-12-22)
-     - **Data note**: Binh Thanh has no forecast, so its need is not estimated.
+     - **Thu Duc**: Short by 7 shippers, below target by 10.
+     - **Go Vap**: Tight, 3 below the target of 27.
+     - **Binh Thanh**: No forecast available, so its need is not estimated.
+     - **District 7**: Status is "ok" with no shortage.
 
-number check: {'ok': True, 'checked': 5, 'ungrounded': []}  rewritten: False  total 11.9 s
+number check: {'ok': True, 'checked': 3, 'ungrounded': []}  rewritten: False  total 6.1 s
