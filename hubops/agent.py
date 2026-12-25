@@ -376,7 +376,10 @@ def find_trace(trace_id: str) -> Optional[dict]:
     """'last' or a trace id."""
     lines = [line for p in sorted(TRACE_DIR.glob("*.jsonl")) for line in p.read_text(encoding="utf-8").splitlines()]
     for line in reversed(lines):
-        t = json.loads(line)
+        try:
+            t = json.loads(line)
+        except json.JSONDecodeError:  # a run that was killed while it was saving
+            continue
         if trace_id in ("last", t["trace_id"]):
             return t
     return None
