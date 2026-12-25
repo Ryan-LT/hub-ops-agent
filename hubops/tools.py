@@ -90,6 +90,8 @@ FD_DUPLICATES = """SELECT COUNT(*) FROM scans
 WHERE duplicate_of IS NOT NULL AND scan_date BETWEEN :start AND :end AND (:hub IS NULL OR hub_id = :hub)"""
 FD_UNKNOWN = """SELECT COUNT(*) FROM scans
 WHERE duplicate_of IS NULL AND status = 'UNKNOWN' AND scan_date BETWEEN :start AND :end AND (:hub IS NULL OR hub_id = :hub)"""
+FD_ODD_DAYS = """SELECT subject, day, value, usual FROM alerts
+WHERE kind = 'scans' AND day BETWEEN :start AND :end AND (:hub IS NULL OR subject = :hub)"""
 DATA_RANGE = "SELECT MIN(scan_date), MAX(scan_date) FROM scans"
 
 
@@ -104,7 +106,7 @@ def failed_deliveries(db: sqlite3.Connection, period: str = "last_week", hub: Op
         return rows, attempts, failed
 
     params = {"start": start.isoformat(), "end": end.isoformat(), "hub": hid}
-    trace = {"sql": [FD_BY_HUB, FD_REASONS, FD_DUPLICATES, FD_UNKNOWN], "params": params,
+    trace = {"sql": [FD_BY_HUB, FD_REASONS, FD_DUPLICATES, FD_UNKNOWN, FD_ODD_DAYS], "params": params,
              "rules": ["T1", "S1", "S2", "D1", "R1", "R2", "R3"]}
     rows, attempts, failed = totals(start, end)
     first, last = db.execute(DATA_RANGE).fetchone()
@@ -145,6 +147,8 @@ def failed_deliveries(db: sqlite3.Connection, period: str = "last_week", hub: Op
     unknown = db.execute(FD_UNKNOWN, params).fetchone()[0]
     if unknown:
         result["data_notes"].append(f"{unknown} scans have a status that is neither delivered nor failed, not counted (rule S2)")
+    result["data_notes"] += [f"{HUB_NAMES[r['subject']]}: {r['value']:.0f} scans on {r['day']}, usually {r['usual']:.0f} a day, "
+                             "so some may be missing or sent twice" for r in db.execute(FD_ODD_DAYS, params)]
     if start.isoformat() < first or end.isoformat() > last:
         result["data_notes"].append(f"Scan data only covers {first} to {last}")
     trace["rows"] = attempts

@@ -84,6 +84,7 @@ CREATE TABLE roster(row_no INTEGER, roster_date TEXT, hub_raw TEXT, hub_id TEXT,
 CREATE TABLE forecast(forecast_date TEXT, hub_id TEXT, parcels INTEGER, raw TEXT, usual INTEGER, flagged_by TEXT);
 CREATE TABLE cleaning_log(rule TEXT PRIMARY KEY, source TEXT, rows INTEGER, description TEXT, examples TEXT);
 CREATE TABLE unrecognised(rule TEXT, source TEXT, field TEXT, value TEXT, rows INTEGER);
+CREATE TABLE alerts(kind TEXT, subject TEXT, day TEXT, value REAL, usual REAL);
 CREATE INDEX scans_date ON scans(scan_date, hub_id);
 """
 
@@ -158,6 +159,27 @@ def read_csv(name: str, raw: Path) -> list:
 def odd(value: float, usual: float) -> bool:
     """Ordinary days stay between 0.7 and 1.3 times the average, so this stays quiet until something is wrong."""
     return not usual / 2 <= value <= usual * 2
+
+
+def find_alerts(db: sqlite3.Connection, last: str, usual: dict) -> list:
+    """The newest day of scans against the days before it: a hub's upload missing or doubled, or a problem
+    suddenly in more of the rows, which means the app or the export has changed.
+    shortcut: needs whole days and treats every day alike, compare the same weekday once hubs close on some days."""
+    found = []
+    for hub, normal in usual.items():
+        n = db.execute("SELECT COUNT(*) FROM scans WHERE duplicate_of IS NULL AND hub_id = ? AND scan_date = ?",
+                       (hub, last)).fetchone()[0]
+        if odd(n, normal):
+            found.append(("scans", hub, last, n, round(normal)))
+    for rule in [r for r, (source, _) in RULES.items() if source == "scans"]:
+        rows, today, share = db.execute(
+            """SELECT SUM(hit AND scan_date = :last), 100.0 * SUM(hit AND scan_date = :last) / SUM(scan_date = :last),
+                      100.0 * SUM(hit AND scan_date < :last) / SUM(scan_date < :last)
+               FROM (SELECT scan_date, ',' || COALESCE(fixed_by, '') || ',' LIKE '%,' || :rule || ',%' AS hit FROM scans)""",
+            {"last": last, "rule": rule}).fetchone()
+        if rows >= 20 and today > 2 * share:
+            found.append(("share", rule, last, round(today, 1), round(share, 1)))
+    return found
 
 
 def build(db_path: Path = DB_PATH, raw: Path = RAW) -> list:
@@ -310,6 +332,8 @@ def load(db: sqlite3.Connection, raw: Path) -> list:
            for rule, (src, desc) in RULES.items()]
     db.executemany("INSERT INTO cleaning_log VALUES (?,?,?,?,?)", log)
     db.executemany("INSERT INTO unrecognised VALUES (?,?,?,?,?)", [(*key, n) for key, n in unrecognised.most_common()])
+    if usual:
+        db.executemany("INSERT INTO alerts VALUES (?,?,?,?,?)", find_alerts(db, last, usual))
     db.commit()
     return log
 
@@ -337,6 +361,11 @@ if __name__ == "__main__":
         for r in db.execute("SELECT * FROM unrecognised"):
             print(f"  {r['rows']:6}  {r['source']}.{r['field']}: {r['value']!r}  ({r['rule']})")
         print("\nUnusual compared with the days before:")
+        for r in db.execute("SELECT * FROM alerts"):
+            print(f"  {r['day']} {r['subject']}: " + (f"{r['value']:.0f} scans, usually {r['usual']:.0f}" if r["kind"] == "scans"
+                                                      else f"{r['value']}% of the rows, usually {r['usual']}%"))
         for r in db.execute("SELECT * FROM forecast WHERE flagged_by = 'N2'"):
             print(f"  {r['forecast_date']} {r['hub_id']}: forecast {r['parcels']}, usually {r['usual']}")
+        if not db.execute("SELECT (SELECT COUNT(*) FROM alerts) + (SELECT COUNT(flagged_by) FROM forecast)").fetchone()[0]:
+            print("  nothing")
     print(f"\nwrote {DB_PATH.relative_to(ROOT)}")

@@ -124,6 +124,24 @@ class NewDirt(unittest.TestCase):
         self.assertIn("Thu Duc: the forecast of 8850 parcels is far from the usual", self.notes("staffing_gap", date="tomorrow"))
         self.assertNotIn("N2", self.notes("staffing_gap", date="tomorrow", hub="Go Vap"))
 
+    def test_a_missing_upload_and_a_jump_in_one_problem_raise_an_alert(self):
+        self.all_four_weeks()
+
+        def edit(rows):
+            last_day = [r for r in rows[1:] if r[4].startswith(("2026-12-20", "20/12/2026"))]
+            for r in [r for r in last_day if r[5].lower().startswith("fail")][:60]:
+                r[6] = "xe hỏng"
+            lost = {r[0] for r in [r for r in last_day if r[3] == "HUB-TD"][100:]}
+            return [r for r in rows if r[0] not in lost]
+        self.change("scans.csv", edit)
+        self.assertEqual({(kind, subject) for kind, subject in self.query("SELECT kind, subject FROM alerts")},
+                         {("scans", "HUB-TD"), ("share", "R3")})
+        self.assertIn("Thu Duc: 9", self.notes("failed_deliveries", period="yesterday"))
+
+    def test_an_ordinary_day_raises_nothing(self):
+        clean.build(self.path, self.raw)
+        self.assertEqual(self.query("SELECT * FROM alerts") + self.query("SELECT * FROM forecast WHERE flagged_by IS NOT NULL"), [])
+
 
 if __name__ == "__main__":
     unittest.main()
