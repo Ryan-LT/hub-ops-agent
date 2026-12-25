@@ -85,6 +85,33 @@ class NewDirt(unittest.TestCase):
         self.assertEqual(self.change("forecast.csv", edit)["M2"], 2)
         self.assertIn("Thu Duc: no parcel forecast", self.notes("staffing_gap", date="tomorrow"))
 
+    def test_a_bad_copy_of_a_roster_row_does_not_hide_the_good_one(self):
+        counted = "SELECT COUNT(*), SUM(fte) FROM roster WHERE roster_date = '2026-12-22' AND excluded_by IS NULL AND fte > 0"
+        clean.build(self.path, self.raw)
+        before = self.query(counted)
+
+        def edit(rows):
+            i, good = next((i, r) for i, r in enumerate(rows) if r[0] == "22/12/2026" and r[3].lower() == "full")
+            date, hub, *rest = good
+            rows[i:i] = [[date, "Tan Binh", *rest], [date, hub, rest[0], "", *rest[2:]]]
+        hits = self.change("roster_sheet.csv", edit)
+        self.assertEqual(self.query(counted), before)
+        self.assertEqual(hits["U1"], 3)  # the row with no shift is the copy, wherever it stands
+
+    def test_a_morning_row_and_an_afternoon_row_make_one_day(self):
+        counted = "SELECT SUM(fte) FROM roster WHERE roster_date = '2026-12-22' AND excluded_by IS NULL"
+        clean.build(self.path, self.raw)
+        before = self.query(counted)
+        for first, second, copies in [("sáng", "chiều", 2), ("AM", "full", 2), ("full", "PM", 3)]:  # 2 copies are in the data
+            def edit(rows):
+                i = next(i for i, r in enumerate(rows) if r[0] == "22/12/2026" and clean.halves(r[3]) == clean.AM | clean.PM)
+                rows[i:i + 1] = [[*rows[i][:3], first, ""], [*rows[i][:3], second, ""]]
+            good = (self.raw / "roster_sheet.csv").read_bytes()
+            with self.subTest(first=first, second=second):
+                self.assertEqual(self.change("roster_sheet.csv", edit)["U1"], copies)
+                self.assertEqual(self.query(counted), before)
+            (self.raw / "roster_sheet.csv").write_bytes(good)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -47,8 +47,9 @@ REASON_RULES = [  # checked in order; keywords match at a word start, on accent-
     ("weather", ["mua lon", "mua to", "mua bao", "troi mua", "ngap", "flood", "rain"]),
 ]
 STATUS_WORDS = {"delivered": "DELIVERED", "failed": "FAILED", "fail": "FAILED"}
-SHIFT_WORDS = {"full": 1.0, "fullday": 1.0, "cangay": 1.0,
-               "sang": 0.5, "am": 0.5, "morning": 0.5, "chieu": 0.5, "pm": 0.5, "afternoon": 0.5}
+AM, PM = frozenset(["am"]), frozenset(["pm"])
+SHIFT_WORDS = {"full": AM | PM, "fullday": AM | PM, "cangay": AM | PM,
+               "sang": AM, "am": AM, "morning": AM, "chieu": PM, "pm": PM, "afternoon": PM}
 
 RULES = {
     "T1": ("scans", "Old app version writes dd/mm/yyyy HH:MM: parsed day-first, stored as ISO"),
@@ -116,8 +117,9 @@ def reason_code(text: str) -> str:
     return "unclassified"
 
 
-def shift_fte(text: str) -> Optional[float]:
-    return SHIFT_WORDS.get(re.sub(r"[^a-z]", "", fold(text)))
+def halves(shift: str) -> frozenset:
+    """The half days a shift covers; empty when no shift is given, or none we know."""
+    return SHIFT_WORDS.get(re.sub(r"[^a-z]", "", fold(shift)), frozenset())
 
 
 def known_hub(code: str, where: str) -> str:
@@ -232,16 +234,19 @@ def load(db: sqlite3.Connection, raw: Path) -> list:
                      ",".join(s[9]) or None) for s in scans])
 
     # ---- roster -------------------------------------------------------------
-    seen, roster = set(), []
-    for i, r in enumerate(read_csv("roster_sheet.csv", raw), start=2):  # row 1 is the header
+    seen, roster = {}, []  # seen: (day, shipper) -> the half days already counted
+    sheet = enumerate(read_csv("roster_sheet.csv", raw), start=2)  # row 1 is the header
+    for i, r in sorted(sheet, key=lambda row: not halves(row[1]["shift"])):  # of two rows for one shipper, the one with a shift counts
         day = dt.datetime.strptime(r["date"].strip(), "%d/%m/%Y").date().isoformat()
-        hub, sid, fte = hub_id(r["hub"]), shipper_id(r["shipper"]), shift_fte(r["shift"])
+        hub, sid, shift = hub_id(r["hub"]), shipper_id(r["shipper"]), halves(r["shift"])
+        new = shift - seen.get((day, sid), frozenset())  # a morning row and an afternoon row make one full day
+        fte = len(new or shift) / 2 if shift else None
         if r["hub"] != hub:
             hit("H1", f"row {i}: '{r['hub']}' -> {hub}")
         if r["shipper"] != sid:
             hit("I1", f"row {i}: '{r['shipper']}' -> {sid}")
         excluded = None
-        if (day, sid) in seen:
+        if (day, sid) in seen and not new:
             excluded = "U1"
         elif sid not in hr_end:
             excluded = "C2"
@@ -249,7 +254,8 @@ def load(db: sqlite3.Connection, raw: Path) -> list:
             excluded = "C1"
         elif hub is None:
             excluded = "H1"
-        seen.add((day, sid))
+        if not excluded:  # a row left out for another reason must not hide a good one
+            seen[day, sid] = seen.get((day, sid), frozenset()) | shift
         if hub is None:
             unrecognised["H1", "roster_sheet", "hub", r["hub"]] += 1
         if excluded == "C2":
@@ -261,7 +267,7 @@ def load(db: sqlite3.Connection, raw: Path) -> list:
         elif fte is None:
             hit("M1", f"row {i}: {day} {hub} {sid}, shift '{r['shift']}'")
         roster.append((i, day, r["hub"], hub, r["shipper"], sid, r["shift"], fte, excluded))
-    db.executemany("INSERT INTO roster VALUES (?,?,?,?,?,?,?,?,?)", roster)
+    db.executemany("INSERT INTO roster VALUES (?,?,?,?,?,?,?,?,?)", sorted(roster))
 
     # ---- forecast -----------------------------------------------------------
     have = set()
