@@ -44,6 +44,7 @@ HUBS = {  # id: (name, how people write it in the roster sheet)
 BASE_FAIL = {"HUB-Q7": 0.09, "HUB-TD": 0.11, "HUB-BT": 0.10, "HUB-GV": 0.12}
 # Thu Duc is losing new shippers fast, runs short, and runs out of time on routes.
 TD_FAIL_BUMP = {dt.date(2026, 12, 7): 0.04, dt.date(2026, 12, 14): 0.08}  # by week start
+TD_LOAD = {dt.date(2026, 12, 7): 38, dt.date(2026, 12, 14): 44}  # its parcels per shipper a day: the standard is 40
 HIRES_PER_MONTH = 5
 EARLY_LEAVERS = {  # of each month's 5 hires, how many leave within 30 days (Jun..Dec)
     "HUB-Q7": [1, 0, 1, 1, 0, 1, 1],
@@ -150,6 +151,24 @@ def make_scans(shippers: list) -> list:
     return scans
 
 
+def overload_thu_duc(scans: list, shippers: list, old_app: set) -> None:
+    """In its two bad weeks Thu Duc has fewer shippers out: the newest hires carry no route, and the others take their
+    parcels. Only who scanned changes; a parcel stays with a phone on the same app version, so its row looks the same."""
+    start = {s["id"]: s["start"] for s in shippers}
+    days = defaultdict(list)
+    for r in scans:
+        if r["hub"] == "HUB-TD" and week_start(r["at"].date()) in TD_LOAD:
+            days[r["at"].date()].append(r)
+    for day, rows in days.items():
+        crew = sorted({r["shipper"] for r in rows}, key=lambda sid: (start[sid], sid))
+        crew = crew[:round(len(rows) / TD_LOAD[week_start(day)])]
+        carried = Counter(r["shipper"] for r in rows if r["shipper"] in crew)
+        for r in rows:
+            if r["shipper"] not in crew:
+                r["shipper"] = min((s for s in crew if (s in old_app) == (r["shipper"] in old_app)), key=lambda s: (carried[s], s))
+                carried[r["shipper"]] += 1
+
+
 def failed_summary(scans: list, start: dt.date, end: dt.date) -> dict:
     rows = [r for r in scans if start <= r["at"].date() <= end]
     by_hub = {}
@@ -211,6 +230,7 @@ def main() -> None:
         "last_4_weeks": failed_summary(scans, SCAN_DAYS[0], SCAN_DAYS[-1]),
     }
     old_app = set(rng.sample([s["id"] for s in shippers], len(shippers) // 5))
+    overload_thu_duc(scans, shippers, old_app)
     rows, dups = [], 0
     for r in scans:
         copies = 1

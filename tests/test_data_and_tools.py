@@ -67,6 +67,11 @@ class DataAndTools(unittest.TestCase):
                 self.assertEqual(clean.hub_id(s), hub, s)
         self.assertIsNone(clean.hub_id("Hanoi"))
 
+    def test_the_overloaded_routes_the_rules_infer_are_in_the_data(self):
+        load = dict(self.db.execute("""SELECT hub_id, 1.0 * COUNT(*) / COUNT(DISTINCT scan_date || shipper_id) FROM scans
+            WHERE duplicate_of IS NULL AND scan_date BETWEEN '2026-12-14' AND '2026-12-20' GROUP BY hub_id""").fetchall())
+        self.assertEqual([hub for hub, parcels in load.items() if parcels > tools.PARCELS_PER_SHIPPER], ["HUB-TD"])
+
     # ---- tools vs the answer key -------------------------------------------
     def test_failed_deliveries_last_week(self):
         r, k = self.run_tool("failed_deliveries", period="last_week"), KEY["failed_deliveries"]["last_week"]
