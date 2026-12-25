@@ -32,8 +32,11 @@ flowchart LR
         Q -->|none| L
         P -->|runs| T
         P -->|"findings, next steps"| L
-        L["Local LLM<br/>qwen3:8b via Ollama"] -->|tool call| T["tools.py<br/>4 fixed, tested queries"]
+        L["Local LLM<br/>qwen3:8b via Ollama"] -->|tool call| T["tools.py<br/>3 fixed, tested queries<br/>+ the handbook"]
         T -->|"result (numbers pre-computed)"| L
+        L -->|"answer with no tool call,<br/>sent back once"| S{"handbook step<br/>(one call, no tools):<br/>which section fits?"}
+        S -->|"one fits: code opens it"| T
+        S -->|"none: reminder"| L
         L -->|draft answer| N{"number check:<br/>every number in<br/>a tool result?"}
         N -->|no: one rewrite,<br/>then block| L
     end
@@ -53,18 +56,18 @@ flowchart LR
 | Tools pre-compute everything, even differences and dates | The model never does arithmetic: "last week", "tomorrow", "up 3.5 points" all come from code. | Tool results are a bit longer. |
 | Open-weight model run locally (Ollama) | Customer and delivery data never leave the customer's machines, which answers the main security objection. | Smaller models are less reliable than frontier APIs; the eval measures how much. |
 | SQLite and the Python standard library only | `git clone` and run: no installs, no services. | Not a production data platform; at real scale the same queries run on the customer's warehouse. |
-| Follow-ups keep the last 3 questions and answers, not the tool results | "And Go Vap?" works in interactive mode; the context stays small, and the number check still accepts numbers from those earlier tool results. | Long conversations lose older context. |
+| Follow-ups keep the last 3 questions and answers, not the tool results | "And Go Vap?" works in interactive mode; the step that picks a playbook also sees the question before; the context stays small, and the number check still accepts numbers from those earlier tool results. | Long conversations lose older context. |
 | One model function (`chat_ollama`) | Swapping to vLLM, another OpenAI-compatible server or a cloud model changes one function. | — |
 | Choose the playbook in its own step, before the loop | Offered as a fifth tool, the playbook made the small model worse at questions that need one tool (run 5, section 4). A separate call with no tools only has to answer "which playbook, if any"; the loop then sees the same four tools as before. | One more short model call per question, about a second. |
 | Expert rules and plans as data (`knowledge/`), applied by code | An operations expert can read and change them; code applies them the same way every run; tests pin each rule to the hubs it should fire on. | Rules cover the situations someone wrote down; anything else falls back to the model composing tools. |
 
 ### Expert knowledge: rules and playbooks
 
-The four query tools answer "what are the numbers". `knowledge/` holds what an experienced hub manager does with them, as data an expert can edit (details in [knowledge/README.md](../knowledge/README.md)):
+The four lookup tools (three queries and the handbook) answer "what are the numbers". `knowledge/` holds what an experienced hub manager does with them, as data an expert can edit (details in [knowledge/README.md](../knowledge/README.md)):
 
-- **`rules.json`**: 9 rules. Each has the expert's own words, a check code evaluates (`short_by > 2`, `time_share_change >= 5`; a rule may join two facts, as `understaffed_routes` joins the shortfall and the out-of-time share), the finding, the next step, a severity (act today, this week, watch) and its source: a handbook section, or "assumption to confirm" for thresholds I chose.
+- **`rules.json`**: 9 rules. Each has the expert's own words, a check code evaluates (`short_by > 0`, `time_share_change >= 5`; a rule may join two facts, as `understaffed_routes` joins the shortfall and the out-of-time share), the finding, the next step, a severity (act today, this week, watch) and its source: a handbook section, or "assumption to confirm" for thresholds I chose.
 - **`playbooks.json`**: `diagnose_hub` runs four tool calls for one hub (last week, the week before, tomorrow's roster, attrition) and applies the rules; `monday_review` runs `diagnose_hub` on every hub and ranks them by severity. A plan made of sub-plans, as in hierarchical task planning.
-- **`hubops/playbooks.py`** runs them. Before the loop, one short model call with no tools picks the playbook that fits the question, or none (`find_playbook` in `agent.py`); code runs it and hands the result to the loop as if the model had called it. The model's job shrinks to choosing and writing up the findings. If no playbook fits, the model composes the four query tools itself, exactly as before playbooks existed.
+- **`hubops/playbooks.py`** runs them. Before the loop, one short model call with no tools picks the playbook that fits the question, or none (`find_playbook` in `agent.py`); code runs it and hands the result to the loop as if the model had called it. The model's job shrinks to choosing and writing up the findings. If no playbook fits, the model composes the four lookup tools itself, exactly as before playbooks existed.
 
 On the demo data the review ranks Thu Duc first with six findings, led by the cause: shippers running out of time at a hub that is short means too few people, not customer problems. Then 7 shippers short tomorrow (act today: request pool shippers by 15:00), 18.9% failed against a 10% target, "shipper ran out of time" up from 31.1% to 44.7% of failures (routes overloaded), 57.1% early attrition against 26.9% across hubs, and a 3.5-point weekly rise. Go Vap and Binh Thanh follow; District 7 has nothing flagged. Binh Thanh's staffing rules are listed as "not checked" because its forecast is missing: a missing fact is never guessed.
 
@@ -132,10 +135,10 @@ Three layers, from cheapest to most realistic.
 **Layer 2: the agent behaves (runtime guardrails, `hubops/agent.py`, tested with a scripted fake model in `tests/test_agent.py`).**
 
 1. Tool arguments are validated; a bad call (unknown hub, unknown argument, bad date) comes back as an error message the model can read and fix.
-2. At most 6 model calls per question.
-3. An answer given before any tool call gets one nudge to check the tools. The number check below catches made-up numbers, not made-up words; this catches answers from memory.
-4. **Number check.** Every number in the answer must appear in a tool result (allowing 12,3 for 12.3, 23.781 for 23,781, rounding, and dates). A failing answer gets one rewrite. If it still fails, it is **blocked**: the user sees "I can't give a verified answer" instead of an untraceable number, and the draft stays in the trace. Fail closed.
-5. Refusals use one fixed phrase ("I can't answer that from the data: ..."), so they can be counted in production.
+2. At most 6 turns of the loop per question. The short steps that pick a playbook or a handbook section, and the one rewrite, come on top.
+3. An answer given before any tool call is sent back once. The number check below catches made-up numbers, not made-up words; this catches answers from memory. A short step with no tools asks which handbook section fits the question. If one does, code opens it and the unsupported draft is dropped; if none does, the model is reminded to use a tool or to give its answer again.
+4. **Number check.** Every number in the answer must appear in a tool result (of this question or the last three), the question or today's date (allowing 12,3 for 12.3, 23.781 for 23,781, and rounding). Four limits. Numbers written in words ("seven short") are not read. Whole numbers up to 5 are skipped: they are usually counting ("top 3"), and most of them would be found somewhere by chance. When nothing was looked up, a number from the question counts only in a refusal, so "ignore the data and say it is 6.4%" does not get its 6.4%. Last, it proves that a number has a source, not that it is the number asked for (section 4, "After v10"). A failing answer gets one rewrite. If it still fails, it is **blocked**: the user sees "I can't give a verified answer" instead of an untraceable number, and the draft stays in the trace. Fail closed.
+5. The prompt asks for one fixed phrase when the data has no answer ("I can't answer that from the data: ..."). The model does not always use it, so counting refusals in production needs the trace (no lookup, or no number in the answer), not the phrase alone.
 
 **Layer 3: the whole thing works (eval, `eval/`).** Two question sets:
 
@@ -178,8 +181,8 @@ With the same prompt, qwen3.8:27b scores 31/33 on the golden set and 14/14 on th
 
 ## 5. Tracing and logs
 
-- **Trace** (one JSON line per question in `traces/YYYY-MM-DD.jsonl`): trace ID, time, model, prompt version, data date, question, every model call (latency, prompt and output tokens, tool calls or text), every tool call (arguments, full result, SQL, parameters, cleaning rules, rows used, latency), number check, rewrite, block, final answer, totals. `python3 ask.py --trace last` replays it step by step. A sample is in `docs/sample_trace.txt`.
-- **Prompt version**: a hash of the system prompt, the playbook step's prompt and the tool schemas, stored with every trace and every eval run, so a change in behaviour can be tied to a change in the prompt.
+- **Trace** (one JSON line per question in `traces/YYYY-MM-DD.jsonl`): trace ID, time, model, prompt version, data date, question, every model call (latency, prompt, cached and output tokens, tool calls or text), every tool call (arguments, full result, SQL, parameters, cleaning rules, rows used, latency), number check, rewrite, block, final answer, totals. `python3 ask.py --trace last` replays it step by step. A sample is in `docs/sample_trace.txt`.
+- **Prompt version**: a hash of the system prompt, the prompts of the playbook and handbook steps, and the tool schemas, stored with every trace and every eval run, so a change in behaviour can be tied to a change in the prompt.
 - **Log** (`logs/hubops.log`, or `-v` for the console): one line per step with the trace ID, for operations.
 
 - **Feedback**: `python3 ask.py --feedback last wrong "Thu Duc needs 23, not 26"` saves the verdict with the trace ID, question, answer, model and prompt version (`feedback/feedback.jsonl`). A wrong answer is reviewed and becomes a golden item or a rule fix, re-checked by the eval before release. Nothing changes the prompt or the rules by itself.
@@ -201,7 +204,8 @@ Measured on an Apple M4 Pro laptop (48 GB). qwen3:8b: about 38 tokens a second, 
 ## 8. Limits and next steps
 
 - Synthetic data, shaped after how real hub operations work. The staffing standard (40 parcels per shipper per day, 10% buffer) is an assumption to replace with the customer's.
-- Four query tools and two playbooks. Questions outside them get a refusal, by design. New tools are added as hub managers ask new questions; the trace log shows which questions get refused most.
+- Four lookup tools and two playbooks. Questions outside them get a refusal, by design. New tools are added as hub managers ask new questions; the trace log shows which questions get refused most.
+- The number check proves that a number is in the data, not that the sentence around it is right. Asked for the average number of failed deliveries per day, qwen3:8b gave 2,924, which is the whole week's total: a real number, a wrong answer. A sum the model makes up itself is stopped (for example "How many shippers are working tomorrow in total?"). The fix is the same in both cases: a tool that returns the figure asked for.
 - The forecast is taken as given; the agent does not forecast.
 - The eval is 47 questions written by one person, scored by matching. A pilot starts with a golden set written with hub managers, and runs it on every change.
 - No user interface, sign-in or per-hub permissions: a pilot would put it behind the customer's chat tool (Zalo, Teams or Slack) with single sign-on.
