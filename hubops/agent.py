@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 from . import tools
-from .clean import ROOT, connect
+from .clean import ROOT, connect, hub_id
 from .playbooks import PLAYBOOKS
 
 MODEL = os.environ.get("HUBOPS_MODEL", "qwen3:8b")
@@ -213,6 +213,10 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         messages += [{"role": "user", "content": turn["question"]}, {"role": "assistant", "content": turn["answer"]}]
     vietnamese = bool(VIETNAMESE.search(unicodedata.normalize("NFC", question)))
     messages.append({"role": "user", "content": question + (IN_VIETNAMESE if vietnamese else "")})
+    asked = question
+    if history:  # "Why did it go up?" only makes sense with the turn before it
+        before = history[-1]
+        asked = f'Before: "{before["question"]}" -> "{before["answer"].splitlines()[0]}"\nQuestion now: "{question}"'
     earlier = [c["result"] for turn in history for c in turn["tool_calls"]]  # numbers a follow-up may reuse
     calls, steps, answer, nudged = [], [], None, False
     log.info("%s question=%r model=%s prompt=%s", trace_id, question, model, prompt_version())
@@ -245,7 +249,7 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         messages.append({"role": "tool", "tool_name": name, "content": json.dumps(result, ensure_ascii=False)})
         return result
 
-    pick = find_playbook(question, model, chat, steps, trace_id) if playbooks else None
+    pick = find_playbook(asked, model, chat, steps, trace_id) if playbooks else None
     if pick:  # shown to the model as its own call, so the loop and the number check treat it like any tool result
         messages.append({"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "run_playbook",
                                                                                          "arguments": pick}}]})
@@ -258,7 +262,7 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
             if not calls and not nudged:  # answered from memory
                 nudged = True
                 log.info("%s answered without a tool: sent back once", trace_id)
-                section = find_section(question, model, chat, steps, trace_id)
+                section = find_section(asked, model, chat, steps, trace_id)
                 if section:  # a reminder alone is not enough: qwen3:8b often repeats its guess, so the guess is dropped
                     messages[-1] = {"role": "assistant", "content": "", "tool_calls": [
                         {"function": {"name": "read_handbook", "arguments": {"section": section}}}]}
@@ -348,7 +352,7 @@ def find_playbook(question: str, model: str, chat: Callable, steps: list, trace_
     listing = "\n".join(f"- {n}: {p['use_when']}" for n, p in PLAYBOOKS.items())
     choice = choose("find", FIND.format(playbooks=listing), question, model, chat, steps)
     name, hub = choice.get("playbook"), choice.get("hub")
-    hub = hub if isinstance(hub, str) and hub.lower() not in ("", "null", "none") else None
+    hub = hub if hub_id(hub) else None
     needs_hub = "steps" in PLAYBOOKS.get(name, {})  # the review covers every hub
     if name not in PLAYBOOKS or (needs_hub and not hub):
         log.info("%s playbook: none", trace_id)

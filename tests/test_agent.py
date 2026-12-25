@@ -110,6 +110,15 @@ class AgentLoop(unittest.TestCase):
         self.assertTrue(res["number_check"]["ok"])
         self.assertEqual(res["history_turns"], 1)
 
+    def test_a_follow_up_is_matched_with_the_turn_before_it(self):
+        first = self.ask(scripted(call("staffing_gap", date="tomorrow"), {"content": "Thu Duc is short by 7."}), "Who is short?")
+        for hub, picked in [("Thu Duc", ["run_playbook"]), ("that hub", [])]:  # a hub nobody knows picks no playbook
+            chat = scripted({"content": json.dumps({"playbook": "diagnose_hub", "hub": hub})}, {"content": '{"section": "none"}'})
+            res = agent.ask("Why is that?", chat=chat, db=self.db, save_trace=False, history=[first])
+            for text in ("Who is short?", "Thu Duc is short by 7.", "Why is that?"):
+                self.assertIn(text, chat.sent[0]["messages"][-1]["content"])
+            self.assertEqual([c["tool"] for c in res["tool_calls"]], picked)
+
     def test_a_vietnamese_question_asks_for_a_vietnamese_answer(self):
         for question, vietnamese in [("Hub nào thiếu shipper?", True), ("Is Thu Duc short?", False)]:
             chat = scripted(call("early_attrition"))
