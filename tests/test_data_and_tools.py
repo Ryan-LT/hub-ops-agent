@@ -113,10 +113,14 @@ class DataAndTools(unittest.TestCase):
                 self.assertTrue(h["status"].startswith("unknown"))
                 self.assertNotIn("required_shippers", h)  # never imputed
             else:
-                self.assertEqual((h["required_shippers"], h["target_with_buffer"], h["status"]),
+                self.assertEqual((h["required_shippers"], h["target_with_buffer"], h["status"].split(":")[0]),
                                  (k["required"], k["target"], k["status"]))
         self.assertEqual(r["short_hubs"], ["Thu Duc"])
         self.assertEqual(r["no_forecast_hubs"], ["Binh Thanh"])
+
+    def test_the_gap_to_the_target_is_said_in_words(self):
+        go_vap, = self.run_tool("staffing_gap", date="tomorrow", hub="Go Vap")["hubs"]
+        self.assertEqual(go_vap["status"], "tight: 24.5 confirmed is enough for the 24 required, but 3 below the target of 27")
 
     def test_a_roster_with_every_shift_blank_counts_nobody(self):
         db = sqlite3.connect(":memory:")

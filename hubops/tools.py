@@ -196,6 +196,8 @@ def staffing_gap(db: sqlite3.Connection, date: str = "tomorrow", hub: Optional[s
             row.update({"forecast_parcels": forecast[h], "required_shippers": required, "target_with_buffer": target,
                         "short_by": max(0, math.ceil(required - confirmed)),
                         "below_target_by": max(0, math.ceil(target - confirmed)), "status": status})
+            if status == "tight":  # said in words: from the numbers alone qwen3:8b read this as "not short of its target"
+                row["status"] = f"tight: {confirmed:g} confirmed is enough for the {required} required, but {row['below_target_by']} below the target of {target}"
             if forecasts[h]["flagged_by"]:
                 notes.append(f"{HUB_NAMES[h]}: the forecast of {forecast[h]} parcels is far from the usual {forecasts[h]['usual']} "
                              "a day, so check it with planning before acting on it (rule N2)")
