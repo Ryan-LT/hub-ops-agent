@@ -6,7 +6,7 @@
     "severity": 3,
     "finding": "Likely cause: 'shipper ran out of time' went from {time_share_prev}% to {time_share}% of failed deliveries, and the hub is {short_by} shippers short for tomorrow too. That points to too few shippers for the parcels, not to customer problems.",
     "next_step": "Fix staffing first (the shortfall below); calling customers will not bring this rate down.",
-    "source": "handbook: reason_codes and escalation"
+    "source": "handbook: reason_codes and escalation; the 5-point rise is an assumption to confirm with a hub manager"
   },
   {
     "id": "short_tomorrow",
@@ -33,7 +33,7 @@
     "severity": 2,
     "finding": "'Shipper ran out of time' went from {time_share_prev}% to {time_share}% of failed deliveries: routes look overloaded.",
     "next_step": "Check the hub's staffing before anything else: too few shippers for the parcels shows up as this reason.",
-    "source": "handbook: reason_codes"
+    "source": "handbook: reason_codes; the 5-point rise is an assumption to confirm with a hub manager"
   },
   {
     "id": "no_forecast",

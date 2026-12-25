@@ -30,8 +30,8 @@ only chooses a playbook, in one short call before anything else, and writes up w
 
 In a real engagement these come from interviews with hub managers and are checked against past weeks. Here the
 data and the handbook are fictional, so each rule's `source` says honestly what it rests on: a handbook section,
-or "assumption to confirm" for a threshold I chose (the 2-point rise, the 10-point attrition gap). Those are the
-first questions for the pilot's hub managers.
+or "assumption to confirm" for a threshold I chose (the 2-point rise in the rate, the 5-point rise in "ran out of
+time", the 10-point attrition gap). Those are the first questions for the pilot's hub managers.
 
 ## Changing a rule
 
