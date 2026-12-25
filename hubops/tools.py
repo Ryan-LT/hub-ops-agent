@@ -154,7 +154,7 @@ def failed_deliveries(db: sqlite3.Connection, period: str = "last_week", hub: Op
 # ---- staffing ---------------------------------------------------------------
 ST_ROSTER = """SELECT hub_id, SUM(fte) AS confirmed, SUM(fte IS NULL) AS unconfirmed
 FROM roster WHERE roster_date = :day AND excluded_by IS NULL GROUP BY hub_id"""
-ST_FORECAST = "SELECT hub_id, parcels FROM forecast WHERE forecast_date = :day"
+ST_FORECAST = "SELECT hub_id, parcels, usual, flagged_by FROM forecast WHERE forecast_date = :day"
 ST_EXCLUDED = """SELECT excluded_by, hub_id, shipper_id, shipper_raw FROM roster
 WHERE roster_date = :day AND excluded_by IS NOT NULL ORDER BY excluded_by"""
 ROSTER_RANGE = "SELECT MIN(roster_date), MAX(roster_date) FROM roster"
@@ -165,14 +165,15 @@ EXCLUDED_WHY = {"C1": "HR says the shipper has left", "C2": "shipper ID not in H
 def staffing_gap(db: sqlite3.Connection, date: str = "tomorrow", hub: Optional[str] = None) -> tuple:
     day, hid = resolve_day(date), resolve_hub(hub)
     params = {"day": day.isoformat()}
-    trace = {"sql": [ST_ROSTER, ST_FORECAST, ST_EXCLUDED], "params": params, "rules": ["H1", "I1", "U1", "C1", "C2", "M1", "N1", "M2"]}
+    trace = {"sql": [ST_ROSTER, ST_FORECAST, ST_EXCLUDED], "params": params, "rules": ["H1", "I1", "U1", "C1", "C2", "M1", "N1", "N2", "M2"]}
     rel = {0: "today", 1: "tomorrow"}.get((day - TODAY).days, "")
     label = f"{day} ({', '.join(x for x in (rel, day.strftime('%A')) if x)})"
     roster = {r["hub_id"]: r for r in db.execute(ST_ROSTER, params)}
     if not roster:
         first, last = db.execute(ROSTER_RANGE).fetchone()
         return {"date": label, "note": f"No roster for this date. Rosters exist for {first} to {last}."}, trace
-    forecast = {r["hub_id"]: r["parcels"] for r in db.execute(ST_FORECAST, params)}
+    forecasts = {r["hub_id"]: r for r in db.execute(ST_FORECAST, params)}
+    forecast = {h: r["parcels"] for h, r in forecasts.items()}
     hubs, notes = [], []
     for h in [hid] if hid else list(HUB_NAMES):
         confirmed = roster[h]["confirmed"] if h in roster else 0.0
@@ -188,6 +189,9 @@ def staffing_gap(db: sqlite3.Connection, date: str = "tomorrow", hub: Optional[s
             row.update({"forecast_parcels": forecast[h], "required_shippers": required, "target_with_buffer": target,
                         "short_by": max(0, math.ceil(required - confirmed)),
                         "below_target_by": max(0, math.ceil(target - confirmed)), "status": status})
+            if forecasts[h]["flagged_by"]:
+                notes.append(f"{HUB_NAMES[h]}: the forecast of {forecast[h]} parcels is far from the usual {forecasts[h]['usual']} "
+                             "a day, so check it with planning before acting on it (rule N2)")
         if unconfirmed:
             notes.append(f"{HUB_NAMES[h]}: {unconfirmed} roster row(s) with no shift, not counted (rule M1)")
         hubs.append(row)

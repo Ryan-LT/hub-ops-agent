@@ -69,6 +69,7 @@ RULES = {
     "C1": ("roster_sheet", "On the roster but HR says they have left: HR wins on employment, not counted"),
     "M1": ("roster_sheet", "No shift entered: counted as unconfirmed, not as capacity"),
     "N1": ("forecast", "Parcel count exported as text ('812.0'): parsed to a whole number"),
+    "N2": ("forecast", "Less than half or more than twice the hub's usual day: used as it is, with a warning in the answer"),
     "M2": ("forecast", "No forecast for a hub and day: staffing need not estimated (never imputed)"),
 }
 
@@ -80,7 +81,7 @@ CREATE TABLE scans(scan_id TEXT PRIMARY KEY, parcel_id TEXT, shipper_id TEXT, hu
                    duplicate_of TEXT, fixed_by TEXT);
 CREATE TABLE roster(row_no INTEGER, roster_date TEXT, hub_raw TEXT, hub_id TEXT, shipper_raw TEXT,
                     shipper_id TEXT, shift_raw TEXT, fte REAL, excluded_by TEXT);
-CREATE TABLE forecast(forecast_date TEXT, hub_id TEXT, parcels INTEGER, raw TEXT);
+CREATE TABLE forecast(forecast_date TEXT, hub_id TEXT, parcels INTEGER, raw TEXT, usual INTEGER, flagged_by TEXT);
 CREATE TABLE cleaning_log(rule TEXT PRIMARY KEY, source TEXT, rows INTEGER, description TEXT, examples TEXT);
 CREATE TABLE unrecognised(rule TEXT, source TEXT, field TEXT, value TEXT, rows INTEGER);
 CREATE INDEX scans_date ON scans(scan_date, hub_id);
@@ -152,6 +153,11 @@ def read_csv(name: str, raw: Path) -> list:
         if None in r or None in r.values():  # too many or too few cells, such as a file cut off in its last line
             raise ValueError(f"{name} row {i} does not have {len(rows[0])} columns")
     return rows
+
+
+def odd(value: float, usual: float) -> bool:
+    """Ordinary days stay between 0.7 and 1.3 times the average, so this stays quiet until something is wrong."""
+    return not usual / 2 <= value <= usual * 2
 
 
 def build(db_path: Path = DB_PATH, raw: Path = RAW) -> list:
@@ -270,6 +276,10 @@ def load(db: sqlite3.Connection, raw: Path) -> list:
     db.executemany("INSERT INTO roster VALUES (?,?,?,?,?,?,?,?,?)", sorted(roster))
 
     # ---- forecast -----------------------------------------------------------
+    last = db.execute("SELECT MAX(scan_date) FROM scans").fetchone()[0]
+    earlier = db.execute("SELECT COUNT(DISTINCT scan_date) FROM scans WHERE scan_date < ?", (last,)).fetchone()[0]
+    usual = {} if earlier < 7 else {hub: n / earlier for hub, n in db.execute(  # under a week is no baseline
+        "SELECT hub_id, COUNT(*) FROM scans WHERE duplicate_of IS NULL AND scan_date < ? GROUP BY hub_id", (last,))}
     have = set()
     for r in read_csv("forecast.csv", raw):
         raw_val = r["forecast_parcels"].strip()
@@ -284,7 +294,12 @@ def load(db: sqlite3.Connection, raw: Path) -> list:
         parcels = int(float(raw_val.replace(",", "")))
         if raw_val != str(parcels):
             hit("N1", f"{r['forecast_date']} {r['hub_id']}: '{raw_val}' -> {parcels}")
-        db.execute("INSERT INTO forecast VALUES (?,?,?,?)", (*key, parcels, raw_val))
+        normal = usual.get(r["hub_id"])
+        flag = "N2" if normal and odd(parcels, normal) else None
+        if flag:
+            hit(flag, f"{r['forecast_date']} {r['hub_id']}: {parcels}, usually {normal:.0f} a day")
+        db.execute("INSERT INTO forecast VALUES (?,?,?,?,?,?)",
+                   (*key, parcels, raw_val, normal and round(normal), flag))
         have.add(key)
     for day in sorted({row[1] for row in roster}):
         for hub in HUB_NAMES:
@@ -321,4 +336,7 @@ if __name__ == "__main__":
         print("\nValues no rule recognises (decide what they mean, then add them to the word lists in hubops/clean.py):")
         for r in db.execute("SELECT * FROM unrecognised"):
             print(f"  {r['rows']:6}  {r['source']}.{r['field']}: {r['value']!r}  ({r['rule']})")
+        print("\nUnusual compared with the days before:")
+        for r in db.execute("SELECT * FROM forecast WHERE flagged_by = 'N2'"):
+            print(f"  {r['forecast_date']} {r['hub_id']}: forecast {r['parcels']}, usually {r['usual']}")
     print(f"\nwrote {DB_PATH.relative_to(ROOT)}")

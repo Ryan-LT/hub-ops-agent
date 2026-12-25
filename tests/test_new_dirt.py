@@ -20,6 +20,9 @@ class NewDirt(unittest.TestCase):
             lines = f.read_bytes().splitlines(keepends=True)
             (self.raw / f.name).write_bytes(b"".join(lines[:1] + lines[1:][-6000:]))
 
+    def all_four_weeks(self):
+        (self.raw / "scans.csv").write_bytes((clean.RAW / "scans.csv").read_bytes())
+
     def change(self, name, edit):
         """Edit one export (row 0 is its header) and clean everything again: rows hit per rule."""
         with open(self.raw / name, encoding="utf-8", newline="") as f:
@@ -111,6 +114,15 @@ class NewDirt(unittest.TestCase):
                 self.assertEqual(self.change("roster_sheet.csv", edit)["U1"], copies)
                 self.assertEqual(self.query(counted), before)
             (self.raw / "roster_sheet.csv").write_bytes(good)
+
+    def test_a_forecast_ten_times_too_big_is_used_but_said(self):
+        self.all_four_weeks()  # "usual" needs them
+
+        def edit(rows):
+            next(r for r in rows if r[:2] == ["2026-12-22", "HUB-TD"])[2] = "8850"
+        self.assertEqual(self.change("forecast.csv", edit)["N2"], 1)
+        self.assertIn("Thu Duc: the forecast of 8850 parcels is far from the usual", self.notes("staffing_gap", date="tomorrow"))
+        self.assertNotIn("N2", self.notes("staffing_gap", date="tomorrow", hub="Go Vap"))
 
 
 if __name__ == "__main__":
