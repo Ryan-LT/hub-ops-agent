@@ -39,9 +39,9 @@ REASON_RULES = [  # checked in order; keywords match at a word start, on accent-
                               "no answer", "not reachable", "unreachable"]),
     ("rescheduled", ["hen", "vang", "reschedul", "not home"]),
     ("refused", ["tu choi", "bom hang", "refus"]),
-    ("cod_not_ready", ["tien", "cod", "cash"]),
+    ("cod_not_ready", ["du tien", "co tien", "het tien", "thieu tien", "tien mat", "cod", "cash"]),
     ("out_of_time", ["het gio", "kip", "qua tai", "out of time"]),
-    ("weather", ["mua", "ngap", "flood", "rain"]),
+    ("weather", ["mua lon", "mua to", "mua bao", "troi mua", "ngap", "flood", "rain"]),
 ]
 SHIFT_WORDS = {"full": 1.0, "fullday": 1.0, "cangay": 1.0,
                "sang": 0.5, "am": 0.5, "morning": 0.5, "chieu": 0.5, "pm": 0.5, "afternoon": 0.5}
