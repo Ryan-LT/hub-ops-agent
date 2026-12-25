@@ -110,6 +110,13 @@ class AgentLoop(unittest.TestCase):
         self.assertTrue(res["number_check"]["ok"])
         self.assertEqual(res["history_turns"], 1)
 
+    def test_a_vietnamese_question_asks_for_a_vietnamese_answer(self):
+        for question, vietnamese in [("Hub nào thiếu shipper?", True), ("Is Thu Duc short?", False)]:
+            chat = scripted(call("early_attrition"))
+            res = self.ask(chat, question)
+            self.assertEqual(agent.IN_VIETNAMESE in chat.sent[0]["messages"][-1]["content"], vietnamese)
+            self.assertEqual("chưa trả lời xong" in res["answer"], vietnamese)
+
     def test_step_limit(self):
         for tool in (call("early_attrition"), call("read_handbook", section="escalation")):
             res = self.ask(scripted(tool))

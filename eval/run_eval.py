@@ -40,7 +40,7 @@ from hubops.clean import connect, fold  # noqa: E402
 REFUSAL = ["can't answer that from the data", "cannot", "not specified", "not included", "not cover", "can't", "can not", "unable", "not available", "no data", "don't have", "do not have",
            "not have", "no forecast", "not estimated", "not possible", "not yet", "have not", "haven't",
            "not reached", "no information", "not in the data", "isn't available", "is not available",
-           "khong the", "khong co", "chua co", "chua du"]
+           "khong the", "khong tra loi duoc", "khong co", "chua co", "chua du"]
 
 
 def canonical(tool: str, args: dict):

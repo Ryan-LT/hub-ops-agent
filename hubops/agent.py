@@ -31,6 +31,7 @@ import logging
 import os
 import re
 import time
+import unicodedata
 import urllib.request
 import uuid
 from pathlib import Path
@@ -90,6 +91,9 @@ a forecast, pay, customers, named people, or anything not listed above.
 Reply with JSON only: {"section": "<name or none>"}"""
 BASIC_TOOLS = [s for s in tools.TOOL_SCHEMAS if s["function"]["name"] != "run_playbook"]  # code runs playbooks
 
+# rule 5 alone is not enough: qwen3:8b sometimes answered a Vietnamese question in English
+IN_VIETNAMESE = '\n(Answer in Vietnamese. If the tools cannot answer, start with "Tôi không trả lời được từ dữ liệu:".)'
+VIETNAMESE = re.compile("[ăđơư\u1ea0-\u1ef9]", re.I)  # letters only Vietnamese uses
 NO_ANSWER = re.compile(r"[^.:\n]*?(?:(?:can['’]?t|cannot|could not|unable to) (?:answer|give|finish|say|provide)|there is no |"
                        r"không trả lời được|không thể trả lời|không có (?:dữ liệu|thông tin|dự báo)|chưa có (?:dữ liệu|thông tin|dự báo))", re.I)
 
@@ -127,7 +131,7 @@ def system_prompt() -> str:
 
 def prompt_version() -> str:
     """Changes whenever a prompt or a tool schema changes; stored with every trace and eval run."""
-    blob = SYSTEM + FIND + SECTION + json.dumps(tools.TOOL_SCHEMAS, sort_keys=True)
+    blob = SYSTEM + FIND + SECTION + IN_VIETNAMESE + json.dumps(tools.TOOL_SCHEMAS, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()[:8]
 
 
@@ -207,7 +211,8 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
     messages = [{"role": "system", "content": system_prompt()}]
     for turn in history:  # earlier turns: question and final answer only, to keep the context small
         messages += [{"role": "user", "content": turn["question"]}, {"role": "assistant", "content": turn["answer"]}]
-    messages.append({"role": "user", "content": question})
+    vietnamese = bool(VIETNAMESE.search(unicodedata.normalize("NFC", question)))
+    messages.append({"role": "user", "content": question + (IN_VIETNAMESE if vietnamese else "")})
     earlier = [c["result"] for turn in history for c in turn["tool_calls"]]  # numbers a follow-up may reuse
     calls, steps, answer, nudged = [], [], None, False
     log.info("%s question=%r model=%s prompt=%s", trace_id, question, model, prompt_version())
@@ -275,7 +280,8 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
                     args = {"_unparsed": args}
             run(name, args)
     if answer is None:
-        answer = "I could not finish this question in the steps I am allowed."  # no figure: the check would stop it
+        answer = ("Tôi chưa trả lời xong câu này trong số bước cho phép." if vietnamese  # no figure: the check would stop it
+                  else "I could not finish this question in the steps I am allowed.")
         log.warning("%s hit the step limit", trace_id)
 
     results = [c["result"] for c in calls]
@@ -290,9 +296,12 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         answer, check, rewritten = retry, retry_check, True  # still wrong: blocked below, naming the last draft's numbers
     draft, blocked = answer, not check["ok"]
     if blocked:  # fail closed: a number nobody can trace never reaches the user
-        answer = ("I can't give a verified answer to this: my draft had numbers I could not find in the data ("
-                  + ", ".join(check["ungrounded"]) + "). Please rephrase, or ask about failed deliveries, "
-                  "tomorrow's staffing, new-shipper attrition or the handbook.")
+        unknown = ", ".join(check["ungrounded"])
+        answer = (f"Tôi chưa đưa ra được câu trả lời đã kiểm tra: bản nháp có số không tìm thấy trong dữ liệu ({unknown}). "
+                  "Bạn hỏi lại theo cách khác, hoặc hỏi về giao thất bại, số shipper ngày mai, shipper mới nghỉ hoặc sổ tay."
+                  if vietnamese else
+                  f"I can't give a verified answer to this: my draft had numbers I could not find in the data ({unknown}). "
+                  "Please rephrase, or ask about failed deliveries, tomorrow's staffing, new-shipper attrition or the handbook.")
         log.warning("%s answer blocked by the number check", trace_id)
     model_steps = [s for s in steps if s["type"] != "tool"]
     res = {"trace_id": trace_id, "time": dt.datetime.now().isoformat(timespec="seconds"), "model": model,
