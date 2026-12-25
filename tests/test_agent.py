@@ -63,7 +63,7 @@ class AgentLoop(unittest.TestCase):
         self.assertTrue(res["blocked"])
         self.assertEqual(res["number_check"]["ungrounded"], ["99.9"])
         self.assertNotIn("It is 99.9%", res["answer"])
-        self.assertEqual(res["draft"], "It is 99.9%.")
+        self.assertEqual(res["draft"], "Still 99.9%.")  # the last draft, so the numbers named are the last ones checked
 
     def test_a_hub_name_is_not_a_figure(self):
         self.assertEqual(agent.numbers("District 7, Quận 7, Q7 and HUB-Q7 are 7.5 short"), [(38, "7.5")])

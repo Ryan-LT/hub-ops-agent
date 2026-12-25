@@ -254,8 +254,7 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
                          + ", ".join(check["ungrounded"]) + ". Rewrite the answer using only numbers from the tool results."})
         retry = strip_think(call_model([], "rewrite").get("content", ""))
         retry_check = number_check(retry, question, results, earlier)
-        if len(retry_check["ungrounded"]) < len(check["ungrounded"]):
-            answer, check, rewritten = retry, retry_check, True
+        answer, check, rewritten = retry, retry_check, True  # still wrong: blocked below, naming the last draft's numbers
     draft, blocked = answer, not check["ok"]
     if blocked:  # fail closed: a number nobody can trace never reaches the user
         answer = ("I can't give a verified answer to this: my draft had numbers I could not find in the data ("
