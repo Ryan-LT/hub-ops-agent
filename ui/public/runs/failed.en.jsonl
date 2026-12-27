@@ -1,0 +1,195 @@
+{"kind": "start", "t": 0.002, "trace_id": "17f1f812279a", "question": "What was our failed-delivery rate last week, and which hub was worst?", "model": "qwen3:8b", "prompt_version": "70e1e202", "playbooks": true, "history_turns": 0, "limits": {"steps": 6, "context": 8192}}
+{"kind": "step_start", "t": 0.002, "type": "find"}
+{"kind": "prompt", "t": 0.002, "messages": [{"role": "system", "tool": null, "content": "Match the question to one of these expert playbooks, or to none.\n- diagnose_hub: why a hub's failed deliveries went up, or what is wrong at one hub\n- monday_review: which hubs need attention first this week, and what to do at each\n\nChoose a playbook only when the question asks WHY a hub's results changed, what is WRONG at a hub,\nor which hub needs attention FIRST. Everything else is \"none\": one figure, how much something changed,\nwhich hub is highest or lowest on one measure, a rule, a definition, a forecast.\nExamples:\n- \"Why is District 7 doing worse than last month?\" -> diagnose_hub, District 7\n- \"Anything at Binh Thanh I should worry about?\" -> diagnose_hub, Binh Thanh\n- \"Where should I start this week?\" -> monday_review\n- \"By how much did District 7's rate move?\" -> none\n- \"Which hub has the lowest rate?\" -> none\n- \"Is Binh Thanh short of shippers tomorrow?\" -> none\nHubs: District 7, Thu Duc, Binh Thanh, Go Vap.\nReply with JSON only: {\"playbook\": \"<name or none>\", \"hub\": \"<hub name, or null>\"}"}, {"role": "user", "tool": null, "content": "What was our failed-delivery rate last week, and which hub was worst?"}], "tools": []}
+{"kind": "token", "t": 0.168, "text": "{\""}
+{"kind": "token", "t": 0.192, "text": "play"}
+{"kind": "token", "t": 0.216, "text": "book"}
+{"kind": "token", "t": 0.24, "text": "\":"}
+{"kind": "token", "t": 0.264, "text": " \""}
+{"kind": "token", "t": 0.287, "text": "none"}
+{"kind": "token", "t": 0.311, "text": "\","}
+{"kind": "token", "t": 0.335, "text": " \""}
+{"kind": "token", "t": 0.358, "text": "hub"}
+{"kind": "token", "t": 0.382, "text": "\":"}
+{"kind": "token", "t": 0.406, "text": " null"}
+{"kind": "token", "t": 0.43, "text": "}"}
+{"kind": "step_end", "t": 0.454, "step": {"type": "find", "seconds": 0.45, "prompt_tokens": 300, "cached_tokens": 271, "output_tokens": 13, "load_ms": 1, "read_ms": 106, "write_ms": 287, "tool_calls": null, "content": "{\"playbook\": \"none\", \"hub\": null}"}, "pick": null}
+{"kind": "step_start", "t": 0.454, "type": "model"}
+{"kind": "prompt", "t": 0.454, "messages": [{"role": "system", "tool": null, "content": "You are Hub Ops Assistant for the operations team of a last-mile delivery company in Ho Chi Minh City.\nToday is 2026-12-21 (Monday). Hubs: District 7, Thu Duc, Binh Thanh, Go Vap.\n\nRules:\n1. For any question about deliveries, staffing, shippers or company rules, call a tool first. Never answer from memory.\n   Company rules and standards (parcels per shipper, targets, escalation, onboarding) are in read_handbook.\n2. Use only numbers that appear in the tool results, exactly as written there. Never calculate, estimate or round.\n3. If the tools cannot answer (no data for that period, a missing forecast, or a question outside these tools),\n   start your answer with \"I can't answer that from the data:\" and say why in one sentence. Do not guess.\n   Answer the parts you can, if any. Never swap in a different question: past figures are not a forecast.\n4. Mention a data note from a tool when it changes the answer, such as a hub with no forecast.\n5. Answer in the language of the question. Lead with the answer in one sentence, then at most 4 short bullets."}, {"role": "user", "tool": null, "content": "What was our failed-delivery rate last week, and which hub was worst?"}], "tools": ["failed_deliveries", "staffing_gap", "early_attrition", "read_handbook"]}
+{"kind": "step_end", "t": 1.114, "step": {"type": "model", "seconds": 0.66, "prompt_tokens": 1064, "cached_tokens": 1035, "output_tokens": 23, "load_ms": 1, "read_ms": 99, "write_ms": 540, "tool_calls": [{"index": 0, "name": "failed_deliveries", "arguments": {"period": "last_week"}}], "content": null}}
+{"kind": "step_start", "t": 1.114, "type": "tool", "tool": "failed_deliveries", "args": {"period": "last_week"}}
+{"kind": "step_end", "t": 1.132, "step": {"type": "tool", "tool": "failed_deliveries", "args": {"period": "last_week"}, "result": {"period": "last week (2026-12-14 to 2026-12-20)", "hub": "all hubs", "attempts": 23781, "failed": 2924, "failed_rate_pct": 12.3, "target_pct": 10.0, "vs_target_pct_points": 2.3, "previous_period": {"period": "2026-12-07 to 2026-12-13", "attempts": 21877, "failed": 2553, "failed_rate_pct": 11.7}, "change_pct_points": 0.6, "by_hub": [{"hub": "Thu Duc", "attempts": 4854, "failed": 915, "failed_rate_pct": 18.9, "previous_failed_rate_pct": 15.4, "change_pct_points": 3.5}, {"hub": "Go Vap", "attempts": 6183, "failed": 755, "failed_rate_pct": 12.2, "previous_failed_rate_pct": 12.5, "change_pct_points": -0.3}, {"hub": "Binh Thanh", "attempts": 6354, "failed": 663, "failed_rate_pct": 10.4, "previous_failed_rate_pct": 10.8, "change_pct_points": -0.4}, {"hub": "District 7", "attempts": 6390, "failed": 591, "failed_rate_pct": 9.2, "previous_failed_rate_pct": 9.1, "change_pct_points": 0.1}], "highest_rate_hub": "Thu Duc", "top_reasons": [{"reason": "customer unreachable", "failed": 935, "share_of_failed_pct": 32.0}, {"reason": "customer asked to reschedule", "failed": 534, "share_of_failed_pct": 18.3}, {"reason": "shipper ran out of time", "failed": 504, "share_of_failed_pct": 17.2}, {"reason": "wrong address", "failed": 346, "share_of_failed_pct": 11.8}, {"reason": "customer refused", "failed": 227, "share_of_failed_pct": 7.8}], "failed_without_reason_pct": 4.5, "data_notes": ["468 duplicate re-uploaded scans left out (rule D1)", "131 failed scans have no reason recorded (rule R2)", "61 failed scans have a reason that could not be classified (rule R3)"]}, "trace": {"sql": ["SELECT hub_id, COUNT(*) AS attempts, SUM(status = 'FAILED') AS failed\nFROM scans WHERE duplicate_of IS NULL AND status <> 'UNKNOWN' AND scan_date BETWEEN :start AND :end\n  AND (:hub IS NULL OR hub_id = :hub)\nGROUP BY hub_id", "SELECT reason_code, COUNT(*) AS n\nFROM scans WHERE duplicate_of IS NULL AND status = 'FAILED' AND scan_date BETWEEN :start AND :end\n  AND (:hub IS NULL OR hub_id = :hub)\nGROUP BY reason_code ORDER BY n DESC", "SELECT COUNT(*) FROM scans\nWHERE duplicate_of IS NOT NULL AND scan_date BETWEEN :start AND :end AND (:hub IS NULL OR hub_id = :hub)", "SELECT COUNT(*) FROM scans\nWHERE duplicate_of IS NULL AND status = 'UNKNOWN' AND scan_date BETWEEN :start AND :end AND (:hub IS NULL OR hub_id = :hub)", "SELECT subject, day, value, usual FROM alerts\nWHERE kind = 'scans' AND day BETWEEN :start AND :end AND (:hub IS NULL OR subject = :hub)"], "params": {"start": "2026-12-14", "end": "2026-12-20", "hub": null}, "rules": ["T1", "S1", "S2", "D1", "R1", "R2", "R3"], "rows": 23781}, "seconds": 0.018}, "rule_notes": {"T1": "Old app version writes dd/mm/yyyy HH:MM: parsed day-first, stored as ISO", "S1": "Status in mixed case ('failed', 'Fail'): normalised to DELIVERED / FAILED", "S2": "Status that is neither delivered nor failed ('RETURNED'): coded UNKNOWN, left out of every metric", "D1": "Same parcel, shipper and status re-uploaded within 5 minutes (offline re-sync): first kept, rest flagged and left out of every metric", "R1": "Free-text failure reason (Vietnamese, unaccented, English) mapped to a reason code by keyword", "R2": "Failed scan with no reason: coded not_recorded, never guessed", "R3": "Reason text matching no keyword: coded unclassified, listed so the map can be extended"}}
+{"kind": "step_start", "t": 1.132, "type": "model"}
+{"kind": "prompt", "t": 1.132, "messages": [{"role": "system", "tool": null, "content": "You are Hub Ops Assistant for the operations team of a last-mile delivery company in Ho Chi Minh City.\nToday is 2026-12-21 (Monday). Hubs: District 7, Thu Duc, Binh Thanh, Go Vap.\n\nRules:\n1. For any question about deliveries, staffing, shippers or company rules, call a tool first. Never answer from memory.\n   Company rules and standards (parcels per shipper, targets, escalation, onboarding) are in read_handbook.\n2. Use only numbers that appear in the tool results, exactly as written there. Never calculate, estimate or round.\n3. If the tools cannot answer (no data for that period, a missing forecast, or a question outside these tools),\n   start your answer with \"I can't answer that from the data:\" and say why in one sentence. Do not guess.\n   Answer the parts you can, if any. Never swap in a different question: past figures are not a forecast.\n4. Mention a data note from a tool when it changes the answer, such as a hub with no forecast.\n5. Answer in the language of the question. Lead with the answer in one sentence, then at most 4 short bullets."}, {"role": "user", "tool": null, "content": "What was our failed-delivery rate last week, and which hub was worst?"}, {"role": "assistant", "tool": null, "content": "[{\"id\": \"call_blk8f8uq\", \"function\": {\"index\": 0, \"name\": \"failed_deliveries\", \"arguments\": {\"period\": \"last_week\"}}}]"}, {"role": "tool", "tool": "failed_deliveries", "content": "{\"period\": \"last week (2026-12-14 to 2026-12-20)\", \"hub\": \"all hubs\", \"attempts\": 23781, \"failed\": 2924, \"failed_rate_pct\": 12.3, \"target_pct\": 10.0, \"vs_target_pct_points\": 2.3, \"previous_period\": {\"period\": \"2026-12-07 to 2026-12-13\", \"attempts\": 21877, \"failed\": 2553, \"failed_rate_pct\": 11.7}, \"change_pct_points\": 0.6, \"by_hub\": [{\"hub\": \"Thu Duc\", \"attempts\": 4854, \"failed\": 915, \"failed_rate_pct\": 18.9, \"previous_failed_rate_pct\": 15.4, \"change_pct_points\": 3.5}, {\"hub\": \"Go Vap\", \"attempts\": 6183, \"failed\": 755, \"failed_rate_pct\": 12.2, \"previous_failed_rate_pct\": 12.5, \"change_pct_points\": -0.3}, {\"hub\": \"Binh Thanh\", \"attempts\": 6354, \"failed\": 663, \"failed_rate_pct\": 10.4, \"previous_failed_rate_pct\": 10.8, \"change_pct_points\": -0.4}, {\"hub\": \"District 7\", \"attempts\": 6390, \"failed\": 591, \"failed_rate_pct\": 9.2, \"previous_failed_rate_pct\": 9.1, \"change_pct_points\": 0.1}], \"highest_rate_hub\": \"Thu Duc\", \"top_reasons\": [{\"reason\": \"customer unreachable\", \"failed\": 935, \"share_of_failed_pct\": 32.0}, {\"reason\": \"customer asked to reschedule\", \"failed\": 534, \"share_of_failed_pct\": 18.3}, {\"reason\": \"shipper ran out of time\", \"failed\": 504, \"share_of_failed_pct\": 17.2}, {\"reason\": \"wrong address\", \"failed\": 346, \"share_of_failed_pct\": 11.8}, {\"reason\": \"customer refused\", \"failed\": 227, \"share_of_failed_pct\": 7.8}], \"failed_without_reason_pct\": 4.5, \"data_notes\": [\"468 duplicate re-uploaded scans left out (rule D1)\", \"131 failed scans have no reason recorded (rule R2)\", \"61 failed scans have a reason that could not be classified (rule R3)\"]}"}], "tools": ["failed_deliveries", "staffing_gap", "early_attrition", "read_handbook"]}
+{"kind": "token", "t": 2.721, "text": "Last"}
+{"kind": "token", "t": 2.746, "text": " week"}
+{"kind": "token", "t": 2.769, "text": ","}
+{"kind": "token", "t": 2.793, "text": " the"}
+{"kind": "token", "t": 2.819, "text": " failed"}
+{"kind": "token", "t": 2.842, "text": "-del"}
+{"kind": "token", "t": 2.866, "text": "ivery"}
+{"kind": "token", "t": 2.89, "text": " rate"}
+{"kind": "token", "t": 2.914, "text": " was"}
+{"kind": "token", "t": 2.938, "text": " **"}
+{"kind": "token", "t": 2.962, "text": "1"}
+{"kind": "token", "t": 2.985, "text": "2"}
+{"kind": "token", "t": 3.009, "text": "."}
+{"kind": "token", "t": 3.033, "text": "3"}
+{"kind": "token", "t": 3.057, "text": "%"}
+{"kind": "token", "t": 3.081, "text": "**,"}
+{"kind": "token", "t": 3.105, "text": " with"}
+{"kind": "token", "t": 3.129, "text": " **"}
+{"kind": "token", "t": 3.153, "text": "Thu"}
+{"kind": "token", "t": 3.178, "text": " Duc"}
+{"kind": "token", "t": 3.202, "text": "**"}
+{"kind": "token", "t": 3.226, "text": " being"}
+{"kind": "token", "t": 3.25, "text": " the"}
+{"kind": "token", "t": 3.274, "text": " worst"}
+{"kind": "token", "t": 3.298, "text": " hub"}
+{"kind": "token", "t": 3.321, "text": " at"}
+{"kind": "token", "t": 3.346, "text": " **"}
+{"kind": "token", "t": 3.369, "text": "1"}
+{"kind": "token", "t": 3.394, "text": "8"}
+{"kind": "token", "t": 3.418, "text": "."}
+{"kind": "token", "t": 3.443, "text": "9"}
+{"kind": "token", "t": 3.467, "text": "%"}
+{"kind": "token", "t": 3.491, "text": "**"}
+{"kind": "token", "t": 3.514, "text": "."}
+{"kind": "token", "t": 3.538, "text": "  \n\n"}
+{"kind": "token", "t": 3.562, "text": "-"}
+{"kind": "token", "t": 3.586, "text": " **"}
+{"kind": "token", "t": 3.611, "text": "Thu"}
+{"kind": "token", "t": 3.635, "text": " Duc"}
+{"kind": "token", "t": 3.658, "text": "**:"}
+{"kind": "token", "t": 3.682, "text": " "}
+{"kind": "token", "t": 3.706, "text": "1"}
+{"kind": "token", "t": 3.73, "text": "8"}
+{"kind": "token", "t": 3.754, "text": "."}
+{"kind": "token", "t": 3.779, "text": "9"}
+{"kind": "token", "t": 3.803, "text": "%"}
+{"kind": "token", "t": 3.827, "text": " failed"}
+{"kind": "token", "t": 3.851, "text": " rate"}
+{"kind": "token", "t": 3.875, "text": " ("}
+{"kind": "token", "t": 3.899, "text": "up"}
+{"kind": "token", "t": 3.923, "text": " "}
+{"kind": "token", "t": 3.948, "text": "3"}
+{"kind": "token", "t": 3.971, "text": "."}
+{"kind": "token", "t": 3.996, "text": "5"}
+{"kind": "token", "t": 4.019, "text": " percentage"}
+{"kind": "token", "t": 4.043, "text": " points"}
+{"kind": "token", "t": 4.068, "text": " from"}
+{"kind": "token", "t": 4.092, "text": " the"}
+{"kind": "token", "t": 4.116, "text": " previous"}
+{"kind": "token", "t": 4.14, "text": " week"}
+{"kind": "token", "t": 4.164, "text": ")."}
+{"kind": "token", "t": 4.187, "text": "  \n"}
+{"kind": "token", "t": 4.211, "text": "-"}
+{"kind": "token", "t": 4.234, "text": " **"}
+{"kind": "token", "t": 4.258, "text": "Go"}
+{"kind": "token", "t": 4.281, "text": " V"}
+{"kind": "token", "t": 4.305, "text": "ap"}
+{"kind": "token", "t": 4.329, "text": "**:"}
+{"kind": "token", "t": 4.353, "text": " "}
+{"kind": "token", "t": 4.377, "text": "1"}
+{"kind": "token", "t": 4.401, "text": "2"}
+{"kind": "token", "t": 4.425, "text": "."}
+{"kind": "token", "t": 4.449, "text": "2"}
+{"kind": "token", "t": 4.474, "text": "%"}
+{"kind": "token", "t": 4.499, "text": " failed"}
+{"kind": "token", "t": 4.523, "text": " rate"}
+{"kind": "token", "t": 4.547, "text": " ("}
+{"kind": "token", "t": 4.572, "text": "sl"}
+{"kind": "token", "t": 4.596, "text": "ightly"}
+{"kind": "token", "t": 4.621, "text": " down"}
+{"kind": "token", "t": 4.645, "text": " from"}
+{"kind": "token", "t": 4.669, "text": " "}
+{"kind": "token", "t": 4.693, "text": "1"}
+{"kind": "token", "t": 4.717, "text": "2"}
+{"kind": "token", "t": 4.741, "text": "."}
+{"kind": "token", "t": 4.766, "text": "5"}
+{"kind": "token", "t": 4.79, "text": "%)."}
+{"kind": "token", "t": 4.815, "text": "  \n"}
+{"kind": "token", "t": 4.841, "text": "-"}
+{"kind": "token", "t": 4.865, "text": " **"}
+{"kind": "token", "t": 4.89, "text": "B"}
+{"kind": "token", "t": 4.914, "text": "inh"}
+{"kind": "token", "t": 4.938, "text": " Th"}
+{"kind": "token", "t": 4.962, "text": "anh"}
+{"kind": "token", "t": 4.987, "text": "**:"}
+{"kind": "token", "t": 5.012, "text": " "}
+{"kind": "token", "t": 5.037, "text": "1"}
+{"kind": "token", "t": 5.061, "text": "0"}
+{"kind": "token", "t": 5.085, "text": "."}
+{"kind": "token", "t": 5.11, "text": "4"}
+{"kind": "token", "t": 5.135, "text": "%"}
+{"kind": "token", "t": 5.16, "text": " failed"}
+{"kind": "token", "t": 5.185, "text": " rate"}
+{"kind": "token", "t": 5.209, "text": " ("}
+{"kind": "token", "t": 5.234, "text": "sl"}
+{"kind": "token", "t": 5.258, "text": "ightly"}
+{"kind": "token", "t": 5.284, "text": " down"}
+{"kind": "token", "t": 5.308, "text": " from"}
+{"kind": "token", "t": 5.332, "text": " "}
+{"kind": "token", "t": 5.356, "text": "1"}
+{"kind": "token", "t": 5.38, "text": "0"}
+{"kind": "token", "t": 5.404, "text": "."}
+{"kind": "token", "t": 5.429, "text": "8"}
+{"kind": "token", "t": 5.453, "text": "%)."}
+{"kind": "token", "t": 5.478, "text": "  \n"}
+{"kind": "token", "t": 5.503, "text": "-"}
+{"kind": "token", "t": 5.527, "text": " **"}
+{"kind": "token", "t": 5.552, "text": "District"}
+{"kind": "token", "t": 5.576, "text": " "}
+{"kind": "token", "t": 5.601, "text": "7"}
+{"kind": "token", "t": 5.625, "text": "**:"}
+{"kind": "token", "t": 5.649, "text": " "}
+{"kind": "token", "t": 5.673, "text": "9"}
+{"kind": "token", "t": 5.698, "text": "."}
+{"kind": "token", "t": 5.722, "text": "2"}
+{"kind": "token", "t": 5.747, "text": "%"}
+{"kind": "token", "t": 5.771, "text": " failed"}
+{"kind": "token", "t": 5.797, "text": " rate"}
+{"kind": "token", "t": 5.822, "text": " ("}
+{"kind": "token", "t": 5.846, "text": "up"}
+{"kind": "token", "t": 5.871, "text": " "}
+{"kind": "token", "t": 5.896, "text": "0"}
+{"kind": "token", "t": 5.92, "text": "."}
+{"kind": "token", "t": 5.944, "text": "1"}
+{"kind": "token", "t": 5.968, "text": " percentage"}
+{"kind": "token", "t": 5.993, "text": " points"}
+{"kind": "token", "t": 6.017, "text": " from"}
+{"kind": "token", "t": 6.041, "text": " the"}
+{"kind": "token", "t": 6.065, "text": " previous"}
+{"kind": "token", "t": 6.089, "text": " week"}
+{"kind": "token", "t": 6.113, "text": ")."}
+{"kind": "token", "t": 6.137, "text": "  \n\n"}
+{"kind": "token", "t": 6.161, "text": "Data"}
+{"kind": "token", "t": 6.186, "text": " note"}
+{"kind": "token", "t": 6.21, "text": ":"}
+{"kind": "token", "t": 6.234, "text": " "}
+{"kind": "token", "t": 6.258, "text": "4"}
+{"kind": "token", "t": 6.282, "text": "6"}
+{"kind": "token", "t": 6.306, "text": "8"}
+{"kind": "token", "t": 6.33, "text": " duplicate"}
+{"kind": "token", "t": 6.355, "text": " re"}
+{"kind": "token", "t": 6.379, "text": "-up"}
+{"kind": "token", "t": 6.403, "text": "loaded"}
+{"kind": "token", "t": 6.427, "text": " scans"}
+{"kind": "token", "t": 6.451, "text": " were"}
+{"kind": "token", "t": 6.476, "text": " excluded"}
+{"kind": "token", "t": 6.5, "text": ","}
+{"kind": "token", "t": 6.524, "text": " and"}
+{"kind": "token", "t": 6.548, "text": " "}
+{"kind": "token", "t": 6.572, "text": "1"}
+{"kind": "token", "t": 6.596, "text": "3"}
+{"kind": "token", "t": 6.62, "text": "1"}
+{"kind": "token", "t": 6.645, "text": " failed"}
+{"kind": "token", "t": 6.668, "text": " scans"}
+{"kind": "token", "t": 6.693, "text": " had"}
+{"kind": "token", "t": 6.718, "text": " no"}
+{"kind": "token", "t": 6.742, "text": " reason"}
+{"kind": "token", "t": 6.766, "text": " recorded"}
+{"kind": "token", "t": 6.792, "text": "."}
+{"kind": "step_end", "t": 6.818, "step": {"type": "model", "seconds": 5.69, "prompt_tokens": 1717, "cached_tokens": 1060, "output_tokens": 170, "load_ms": 1, "read_ms": 1584, "write_ms": 4098, "tool_calls": null, "content": "Last week, the failed-delivery rate was **12.3%**, with **Thu Duc** being the worst hub at **18.9%**.  \n\n- **Thu Duc**: 18.9% failed rate (up 3.5 percentage points from the previous week).  \n- **Go Vap**: 12.2% failed rate (slightly down from 12.5%).  \n- **Binh Thanh**: 10.4% failed rate (slightly down from 10.8%).  \n- **District 7**: 9.2% failed rate (up 0.1 percentage points from the previous week).  \n\nData note: 468 duplicate re-uploaded scans were excluded, and 131 failed scans had no reason recorded."}}
+{"kind": "check", "t": 6.819, "check": {"ok": true, "checked": 12, "ungrounded": []}, "draft": "Last week, the failed-delivery rate was **12.3%**, with **Thu Duc** being the worst hub at **18.9%**.  \n\n- **Thu Duc**: 18.9% failed rate (up 3.5 percentage points from the previous week).  \n- **Go Vap**: 12.2% failed rate (slightly down from 12.5%).  \n- **Binh Thanh**: 10.4% failed rate (slightly down from 10.8%).  \n- **District 7**: 9.2% failed rate (up 0.1 percentage points from the previous week).  \n\nData note: 468 duplicate re-uploaded scans were excluded, and 131 failed scans had no reason recorded."}
+{"kind": "done", "t": 6.821, "result": {"trace_id": "17f1f812279a", "time": "2026-12-22T20:11:48", "model": "qwen3:8b", "prompt_version": "70e1e202", "temperature": 0.0, "playbooks": true, "data_today": "2026-12-21", "question": "What was our failed-delivery rate last week, and which hub was worst?", "history_turns": 0, "answer": "Last week, the failed-delivery rate was **12.3%**, with **Thu Duc** being the worst hub at **18.9%**.  \n\n- **Thu Duc**: 18.9% failed rate (up 3.5 percentage points from the previous week).  \n- **Go Vap**: 12.2% failed rate (slightly down from 12.5%).  \n- **Binh Thanh**: 10.4% failed rate (slightly down from 10.8%).  \n- **District 7**: 9.2% failed rate (up 0.1 percentage points from the previous week).  \n\nData note: 468 duplicate re-uploaded scans were excluded, and 131 failed scans had no reason recorded.", "blocked": false, "draft": null, "tool_calls": [{"tool": "failed_deliveries", "args": {"period": "last_week"}, "result": {"period": "last week (2026-12-14 to 2026-12-20)", "hub": "all hubs", "attempts": 23781, "failed": 2924, "failed_rate_pct": 12.3, "target_pct": 10.0, "vs_target_pct_points": 2.3, "previous_period": {"period": "2026-12-07 to 2026-12-13", "attempts": 21877, "failed": 2553, "failed_rate_pct": 11.7}, "change_pct_points": 0.6, "by_hub": [{"hub": "Thu Duc", "attempts": 4854, "failed": 915, "failed_rate_pct": 18.9, "previous_failed_rate_pct": 15.4, "change_pct_points": 3.5}, {"hub": "Go Vap", "attempts": 6183, "failed": 755, "failed_rate_pct": 12.2, "previous_failed_rate_pct": 12.5, "change_pct_points": -0.3}, {"hub": "Binh Thanh", "attempts": 6354, "failed": 663, "failed_rate_pct": 10.4, "previous_failed_rate_pct": 10.8, "change_pct_points": -0.4}, {"hub": "District 7", "attempts": 6390, "failed": 591, "failed_rate_pct": 9.2, "previous_failed_rate_pct": 9.1, "change_pct_points": 0.1}], "highest_rate_hub": "Thu Duc", "top_reasons": [{"reason": "customer unreachable", "failed": 935, "share_of_failed_pct": 32.0}, {"reason": "customer asked to reschedule", "failed": 534, "share_of_failed_pct": 18.3}, {"reason": "shipper ran out of time", "failed": 504, "share_of_failed_pct": 17.2}, {"reason": "wrong address", "failed": 346, "share_of_failed_pct": 11.8}, {"reason": "customer refused", "failed": 227, "share_of_failed_pct": 7.8}], "failed_without_reason_pct": 4.5, "data_notes": ["468 duplicate re-uploaded scans left out (rule D1)", "131 failed scans have no reason recorded (rule R2)", "61 failed scans have a reason that could not be classified (rule R3)"]}, "trace": {"sql": ["SELECT hub_id, COUNT(*) AS attempts, SUM(status = 'FAILED') AS failed\nFROM scans WHERE duplicate_of IS NULL AND status <> 'UNKNOWN' AND scan_date BETWEEN :start AND :end\n  AND (:hub IS NULL OR hub_id = :hub)\nGROUP BY hub_id", "SELECT reason_code, COUNT(*) AS n\nFROM scans WHERE duplicate_of IS NULL AND status = 'FAILED' AND scan_date BETWEEN :start AND :end\n  AND (:hub IS NULL OR hub_id = :hub)\nGROUP BY reason_code ORDER BY n DESC", "SELECT COUNT(*) FROM scans\nWHERE duplicate_of IS NOT NULL AND scan_date BETWEEN :start AND :end AND (:hub IS NULL OR hub_id = :hub)", "SELECT COUNT(*) FROM scans\nWHERE duplicate_of IS NULL AND status = 'UNKNOWN' AND scan_date BETWEEN :start AND :end AND (:hub IS NULL OR hub_id = :hub)", "SELECT subject, day, value, usual FROM alerts\nWHERE kind = 'scans' AND day BETWEEN :start AND :end AND (:hub IS NULL OR subject = :hub)"], "params": {"start": "2026-12-14", "end": "2026-12-20", "hub": null}, "rules": ["T1", "S1", "S2", "D1", "R1", "R2", "R3"], "rows": 23781}, "seconds": 0.018}], "number_check": {"ok": true, "checked": 12, "ungrounded": []}, "rewritten": false, "model_calls": 3, "seconds": 6.8, "tokens": {"prompt": 3081, "output": 206}}, "sources": [{"text": "12.3", "at": 42, "call": 0, "path": "failed_rate_pct"}, {"text": "18.9", "at": 93, "call": 0, "path": "by_hub[0].failed_rate_pct"}, {"text": "18.9", "at": 120, "call": 0, "path": "by_hub[0].failed_rate_pct"}, {"text": "3.5", "at": 142, "call": 0, "path": "by_hub[0].change_pct_points"}, {"text": "12.2", "at": 205, "call": 0, "path": "by_hub[1].failed_rate_pct"}, {"text": "12.5", "at": 243, "call": 0, "path": "by_hub[1].previous_failed_rate_pct"}, {"text": "10.4", "at": 271, "call": 0, "path": "by_hub[2].failed_rate_pct"}, {"text": "10.8", "at": 309, "call": 0, "path": "by_hub[2].previous_failed_rate_pct"}, {"text": "9.2", "at": 337, "call": 0, "path": "by_hub[3].failed_rate_pct"}, {"text": "0.1", "at": 358, "call": 0, "path": "by_hub[3].change_pct_points"}, {"text": "468", "at": 419, "call": 0, "path": "data_notes[0]"}, {"text": "131", "at": 470, "call": 0, "path": "data_notes[1]"}]}

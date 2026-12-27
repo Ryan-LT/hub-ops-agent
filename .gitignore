@@ -4,5 +4,5 @@ logs/
 __pycache__/
 *.pyc
 .DS_Store
-feedback/
+/feedback/
 eval/results/*-only.*
