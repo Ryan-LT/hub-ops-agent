@@ -60,10 +60,37 @@ python3 data/generate.py                         # regenerate the synthetic data
 HUBOPS_MODEL=qwen3.8:27b python3 ask.py "..."    # any Ollama model with tool calling
 ```
 
+## See it work: the web UI
+
+A local page that shows each step while the agent answers. It needs Node.js 22.18 or newer.
+
+```bash
+cd ui && npm install
+npm run build && npm start                       # then open http://localhost:3000
+```
+
+Three tabs tell the story, in the order of a first meeting with a customer. The slides fill in one card per click: **Next**, the arrow keys or a clicker. For the presenter, open `/notes` in a second window of the same browser: it shows the whole slide with the next card outlined, and a click in either window moves both.
+
+1. **The problem**, in six short parts: what the company does, what a failed delivery is, why they keep happening, tomorrow's shift sheet with one question to the room (is this hub ready?), what the business needs, and three numbers the room can fill in. Those three numbers drive every amount of money that follows.
+2. **The solution** is the live demo. The question travels through the agent as a parcel, one station per real step, and every number in the answer says where it came from. When it is done, back, play and next (or the arrow keys) go through it one step at a time, and **Replay** plays the same run again, slower and explained. The scene is real 3D: drag it to turn and tilt it, right-drag to move it, scroll to zoom, click a station to read what it does. The list at the top left ticks off what the business asked for as it is shown. When a hub is short tomorrow, **Draft the request** fills in a request for part-time shippers from the numbers code found; a person edits and approves it, and nothing is sent. **Technical view**, a switch at the top right, shows the same answer to engineers: the parts of the agent, what ran in order (model turns, tool calls, documents opened), and the real data inside each part: context, tokens, prompt cache, permission checks, SQL, trace.
+3. **The value**: what the problem costs a month, which part the agent can change, when it is paid back, and how to start small. Counts come from the demo data; every price in a dashed box is an estimate to replace. The arithmetic is in `ui/lib/value.ts`.
+
+**Technical pages**, a menu at the top right, holds the four pages for engineers:
+
+- **How it works** explains the agent in seven plain steps, showing which ones the AI does and which ones code does, with a real example of each and three real mistakes to replay.
+- **Architecture** answers four questions with one drawing each: how it is built, how the data is handled, how answers are checked, and where the numbers come from. Every box says why it is there and where its limit is, and opens the real code behind it. The last drawing follows one number back to the lines in the files.
+- **Golden dataset** shows the 47 test questions, one square each, right or wrong: click one for the right answer and what the AI said. Then where a right answer comes from, and how the score moved with each change.
+- **Raw data** opens the five source files as they arrived, with every problem marked, what code changed it to, and which rows are not counted and why. It also lists what a person should check: values no rule knows, and numbers far from an ordinary day.
+
+The sample questions cover the three Monday questions, the "why" and "what first" ones, and four where the data or the model gets it wrong. Everything is in English and Vietnamese. If Ollama is off, the sample questions play a recorded run and the page says so. `npm run record` records them again.
+
+The page only shows what the agent reports: `hubops/live.py` prints one event per step, `hubops/raw.py` reads the source files next to the cleaned database, `hubops/trail.py` follows one number back to them, `hubops/golden.py` puts the saved eval answers next to the right ones, and `ui/` draws it all. Steps are held on screen long enough to follow; the times shown are the real ones.
+
 ## Check that it works
 
 ```bash
-python3 -m unittest discover -s tests            # 75 tests, a few seconds, no model needed
+python3 -m unittest discover -s tests            # 94 tests, about 10 seconds, no model needed
+(cd ui && npm test)                              # the UI against the recorded runs, and the money
 python3 eval/run_eval.py                         # golden set, 33 questions, about 3 min with qwen3:8b
 python3 eval/run_eval.py --set holdout           # 14 questions never used for tuning
 python3 eval/run_eval.py --model qwen3.8:27b     # compare models
@@ -105,7 +132,7 @@ flowchart LR
 - **Expert knowledge as data.** [knowledge/](knowledge/) holds 9 rules an experienced hub manager applies (each with the expert's words, a check code evaluates, the next step and its source) and 2 playbooks that say which tools to run in which order. Code applies them, so a why-question gets the same diagnosis on every run. A short first step picks the playbook, so the extra option does not distract the model on simple questions. The structure follows Aitomatic's DANA architecture ([docs/DESIGN.md](docs/DESIGN.md#9-how-this-maps-to-aitomatics-dana)).
 - **Number check.** Every number in an answer must appear in a tool result, the question or today's date, except whole numbers up to 5, which are usually just counting ("top 3"). If one doesn't, the model gets one rewrite; if it still fails, the answer is blocked instead of shown.
 - **Feedback.** `--feedback` marks an answer right or wrong, saved with its trace id and prompt version. Wrong answers become golden items or rule fixes, re-checked by the eval before release: nothing changes itself.
-- **Traces and logs.** Each question writes a trace to `traces/` with every model call (latency, tokens), every tool call (arguments, result, SQL, cleaning rules), the number check and the prompt version. Each step also writes a log line to `logs/hubops.log`. A sample is in [docs/sample_trace.txt](docs/sample_trace.txt).
+- **Traces and logs.** Each question writes a trace to `traces/` with every model call (latency, tokens), every tool call (arguments, result, SQL, cleaning rules), the number check and the prompt version. Questions asked with `ask.py` also write a log line per step to `logs/hubops.log`. A sample is in [docs/sample_trace.txt](docs/sample_trace.txt).
 
 ## Repo layout
 
@@ -115,6 +142,11 @@ hubops/clean.py           raw exports -> SQLite, 18 cleaning rules, cleaning log
 hubops/tools.py           the 4 lookup tools, run_playbook, and the schemas the model sees
 hubops/playbooks.py       runs an expert playbook: tool steps, facts, rules, ranking
 hubops/agent.py           the playbook and handbook steps, the agent loop, guardrails, number check, tracing, feedback
+hubops/live.py            the same agent, printing one JSON event per step for the web UI
+hubops/raw.py             one page of a raw file with what cleaning did to each row, for the web UI
+hubops/trail.py           one number of the demo with its sum, its query and the lines it came from
+hubops/golden.py          every test question with its right answer and the saved one, for the web UI
+ui/                       the web UI (Next.js, three.js, Motion, Remotion) and its recorded runs
 knowledge/                expert rules and playbooks, as data an ops expert can edit
 data/generate.py          synthetic data generator (fixed seed) and answer key
 data/raw/                 the damaged exports the agent reads
@@ -123,7 +155,7 @@ eval/golden.jsonl         33 questions used while building
 eval/holdout.jsonl        14 questions not tuned on
 eval/run_eval.py          scores a model on a question set; repeated runs measure consistency
 eval/results/             latest results per model, the consistency experiment, earlier runs in history/
-tests/                    unit tests (data, tools, playbooks, agent loop with a fake model)
+tests/                    unit tests (data, tools, playbooks, agent loop and event stream with a fake model)
 docs/DESIGN.md            architecture, data handling, checks, eval history, limits
 ```
 
