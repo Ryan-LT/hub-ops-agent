@@ -92,7 +92,7 @@ The page only shows what the agent reports: `hubops/live.py` prints one event pe
 python3 -m unittest discover -s tests            # 94 tests, about 10 seconds, no model needed
 (cd ui && npm test)                              # the UI against the recorded runs, and the money
 python3 eval/run_eval.py                         # golden set, 33 questions, about 3 min with qwen3:8b
-python3 eval/run_eval.py --set holdout           # 14 questions never used for tuning
+python3 eval/run_eval.py --set holdout           # 14 questions kept aside
 python3 eval/run_eval.py --model qwen3.8:27b     # compare models
 python3 eval/run_eval.py --only DX1,DX2,DX3,DX4 --runs 10 --temperature 0.6 [--no-playbooks]   # consistency
 ```
