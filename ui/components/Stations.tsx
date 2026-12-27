@@ -72,6 +72,14 @@ const FLOW_VERTEX = "varying vec2 vUv; void main() { vUv = uv; gl_Position = pro
 /** Shaders here write colours as they look on screen; the picture is put together in linear light. A part above 1 glows. */
 const seen = (fragment: string) => fragment.replace(/}\s*$/, " gl_FragColor.rgb = pow(max(gl_FragColor.rgb, 0.), vec3(2.2)); }");
 const flow = (fragment: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ vertexShader: FLOW_VERTEX, fragmentShader: seen(fragment), uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+/** A line through the air, with light running along it while it is in use. */
+const wire = (idle: V3, lit: V3) => flow(`
+  varying vec2 vUv; uniform float time, on; uniform vec3 idle, lit;
+  void main() {
+    float p = fract(vUv.x * 5. - time * 1.6);
+    float pulse = smoothstep(.0, .5, p) * smoothstep(1., .85, p);
+    gl_FragColor = vec4(mix(idle, lit, on), mix(.4, .25 + .75 * pulse, on));
+  }`, { time: { value: 0 }, on: { value: 0 }, idle: { value: idle }, lit: { value: lit } });
 const lamp = (color: string, power = 1) => new THREE.Color(color).multiplyScalar(power);
 
 /** Lights the belts the parcel is using, with arrows in the direction it goes, in the colour of whoever is acting. */
@@ -278,6 +286,28 @@ export function Shelf({ live }: Shared) {
           <mesh position={[0.03, 0, 0.183]}><planeGeometry args={[0.72, 0.96]} /><meshBasicMaterial map={cover} transparent toneMapped={false} /></mesh>
         </group>
       ))}
+    </group>
+  );
+}
+
+/** The AI is asked whether a playbook fits, or it has just picked one. */
+export const picking = (beat: Beat | undefined) => beat?.kind === "find" && (!!beat.running || !!beat.pick);
+const PICKS = new THREE.CubicBezierCurve3(new THREE.Vector3(-1.05, 3.15, 2), new THREE.Vector3(-2.8, 3.7, 1.8), new THREE.Vector3(-6.7, 4.1, 0.9), new THREE.Vector3(-6.9, 2.25, 0.4));
+/** From the AI to the playbooks: it is the one that picks, before anything is looked up. */
+export function Choice({ live }: Shared) {
+  const line = useMemo(() => wire([0.5, 0.67, 0.93], [0.08, 0.55, 1]), []);
+  const tip = useMemo(() => new THREE.MeshBasicMaterial({ color: "#8fb6ee", toneMapped: false }), []);
+  const [idle, lit] = useMemo(() => [new THREE.Color("#8fb6ee"), new THREE.Color("#1f93ff")], []);
+  useFrame(({ clock }, delta) => {
+    const { time, on } = line.uniforms;
+    time.value = clock.elapsedTime;
+    on.value = glide(on.value, picking(live.current) ? 1 : 0, 10, delta);
+    tip.color.lerpColors(idle, lit, on.value);
+  });
+  return (
+    <group>
+      <mesh material={line}><tubeGeometry args={[PICKS, 64, 0.045, 10]} /></mesh>
+      <mesh position={[-6.9, 2.12, 0.39]} rotation={[Math.PI, 0, 0]} material={tip}><coneGeometry args={[0.15, 0.32, 28]} /></mesh>
     </group>
   );
 }
@@ -548,14 +578,7 @@ export function Vault({ now }: Shared) {
   const lines = useMemo(() => DOCKS.filter((d) => d !== "read_handbook").map((d) => { // the handbook is a file
     const x = AT[d][0];
     const curve = new THREE.CubicBezierCurve3(new THREE.Vector3(Math.sign(x) * 1.1, 1.8, -7), new THREE.Vector3(x * 0.45, 3.5, -6.8), new THREE.Vector3(x, 3.4, -5.6), new THREE.Vector3(x, 1.8, -5));
-    const material = flow(`
-      varying vec2 vUv; uniform float time, on;
-      void main() {
-        float p = fract(vUv.x * 5. - time * 1.6);
-        float pulse = smoothstep(.0, .5, p) * smoothstep(1., .85, p);
-        gl_FragColor = vec4(mix(vec3(.55, .72, .61), vec3(.1, .74, .33), on), mix(.4, .25 + .75 * pulse, on));
-      }`, { time: { value: 0 }, on: { value: 0 } });
-    return { d, curve, material };
+    return { d, curve, material: wire([0.55, 0.72, 0.61], [0.1, 0.74, 0.33]) };
   }), []);
   const packets = useRef<(THREE.Mesh | null)[]>([]);
   const glow = useMemo(() => new THREE.MeshPhysicalMaterial({ color: "#1c9a45", emissive: "#1fc456", emissiveIntensity: 0.15, roughness: 0.25, clearcoat: 1 }), []);
@@ -692,23 +715,26 @@ export function Courier({ live, elapsed }: Shared) {
 
 // ---- the ground ----------------------------------------------------------------
 type Zone = [x: number, z: number, halfWidth: number, halfDepth: number, code: boolean];
-const ZONES: Zone[] = [[0, 2.55, 1.62, 2.75, false], [4.35, 2.55, 2.42, 2.75, true], [0.75, -4.75, 9.95, 4.05, true]];
-const LABELS: Record<Lang, [string, string, string]> = { en: ["AI decides", "Code checks", "Code counts"], vi: ["AI quyết định", "Code kiểm tra", "Code tính số"] };
+const ZONES: Zone[] = [[0, 2.55, 1.62, 2.75, false], [4.35, 2.55, 2.42, 2.75, true], [-0.2, -4.75, 10.9, 4.05, true]];
+const NOOK = [-8.4, -1.6, 2.7, 2.95]; // the last area reaches round the playbooks: code follows their steps, as it runs the lookups
+const LABELS: Record<Lang, [string, string, string]> = { en: ["AI decides", "Code checks", "Code looks up"], vi: ["AI quyết định", "Code kiểm tra", "Code tra cứu"] };
 
 /** What is painted on the floor: three tinted areas that say who acts there, and a pool of light under the station in use. */
 export function Ground({ now, hue, lang }: { now: Shared["now"]; hue: string; lang: Lang }) {
   const material = useMemo(() => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { hue: { value: new THREE.Color() }, spot: { value: new THREE.Vector3(0, 2, 0) }, time: { value: 0 }, zones: { value: ZONES.map(([x, z, w, d]) => new THREE.Vector4(x, z, w, d)) }, code: { value: ZONES.map((z) => (z[4] ? 1 : 0)) } },
+    uniforms: { hue: { value: new THREE.Color() }, spot: { value: new THREE.Vector3(0, 2, 0) }, time: { value: 0 }, zones: { value: ZONES.map(([x, z, w, d]) => new THREE.Vector4(x, z, w, d)) }, code: { value: ZONES.map((z) => (z[4] ? 1 : 0)) }, nook: { value: new THREE.Vector4(...NOOK) } },
     vertexShader: "varying vec2 p; void main() { vec4 w = modelMatrix * vec4(position, 1.); p = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }",
     fragmentShader: seen(`
-      varying vec2 p; uniform vec3 hue, spot; uniform float time; uniform vec4 zones[3]; uniform float code[3];
+      varying vec2 p; uniform vec3 hue, spot; uniform float time; uniform vec4 nook, zones[3]; uniform float code[3];
       float box(vec2 q, vec2 b, float r) { vec2 d = abs(q) - b + r; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r; }
       vec4 over(vec4 a, vec4 b) { float o = a.a + b.a * (1. - a.a); return vec4((a.rgb * a.a + b.rgb * b.a * (1. - a.a)) / max(o, 1e-4), o); }
       void main() {
         vec4 c = vec4(0.);
         for (int i = 0; i < 3; i++) {
-          float d = box(p - zones[i].xy, zones[i].zw, .55), e = fwidth(d);
+          float d = box(p - zones[i].xy, zones[i].zw, .55);
+          if (i == 2) d = min(d, box(p - nook.xy, nook.zw, .55));
+          float e = fwidth(d);
           vec3 tint = mix(vec3(.0, .44, .89), vec3(.11, .62, .28), code[i]);
           c = over(vec4(tint, (1. - smoothstep(-e, e, d)) * (.075 + .05 * smoothstep(-1.4, 0., d))), c);
           c = over(vec4(tint, (1. - smoothstep(.02, .02 + e * 1.4, abs(d))) * .5), c);
@@ -731,7 +757,7 @@ export function Ground({ now, hue, lang }: { now: Shared["now"]; hue: string; la
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1, 0.014, -1]} material={material} renderOrder={-3}><planeGeometry args={[27, 18.6]} /></mesh>
       <Words at={[0, 4.98]} width={3.1} color="#0062c4">{LABELS[lang][0]}</Words>
       <Words at={[4.35, 4.98]} width={3.1} color="#17692e">{LABELS[lang][1]}</Words>
-      <Words at={[9.1, -1.35]} width={2.7} color="#17692e">{LABELS[lang][2]}</Words>
+      <Words at={[-9.6, -0.95]} width={2.7} color="#17692e">{LABELS[lang][2]}</Words>
     </>
   );
 }

@@ -89,7 +89,7 @@ const UI = {
   sections: ["The five sections of the company handbook", "Năm mục trong sổ tay công ty"],
   sentAlong: ["Sent to the AI with it: today's date and these five rules", "Gửi kèm cho AI: ngày hôm nay và năm quy tắc này"],
   request: ["What the AI asked code to look up", "AI nhờ code tra mục này"],
-  order: ["The lookups, numbered in the order code makes them", "Các lần tra, đánh số theo thứ tự code thực hiện"],
+  order: ["What code does, in this order", "Những việc code làm, theo thứ tự"],
   green: ["Green: found in the data.", "Màu xanh: có trong dữ liệu."],
   noNumbers: ["No number in it needs a source.", "Không có con số nào cần tìm nguồn."],
   red: ["Red: not found.", "Màu đỏ: không có."],
@@ -102,6 +102,7 @@ const UI = {
   // the demo, led by what the first tab says is needed
   asked: ["What you asked for", "Điều bạn cần"],
   shownOf: ["shown", "đã xem"],
+  picks: ["AI picks one, or none", "AI chọn một, hoặc không"],
   worth: ["Next: what is this worth to you?", "Tiếp: điều này đáng giá bao nhiêu?"],
   youSaid: ["You said:", "Bạn nói:"],
   filesSay: ["The files say:", "Theo file:"],
@@ -311,8 +312,8 @@ const WHY: Record<Kind, Two> = {
     "AI được sửa một lần. Nếu vẫn còn số không rõ nguồn, bạn sẽ không nhận được câu trả lời, thay vì nhận câu trả lời sai.",
   ],
   answer: [
-    "Every step is saved, so any answer can be opened and checked later. If you mark it wrong, it is reviewed and becomes a test for the next version.",
-    "Mọi bước đều được lưu, nên câu trả lời nào cũng mở lại kiểm tra được. Nếu bạn đánh dấu sai, câu đó được xem lại và thành bài kiểm tra cho phiên bản sau.",
+    "Every step is saved, so any answer can be opened and checked later. If you mark it wrong, it is saved for review and can become a new test question.",
+    "Mọi bước đều được lưu, nên câu trả lời nào cũng mở lại kiểm tra được. Nếu bạn đánh dấu sai, câu đó được lưu để xem lại, và có thể thành câu hỏi kiểm tra mới.",
   ],
   error: [
     "When something breaks, the agent says so instead of giving half an answer.",

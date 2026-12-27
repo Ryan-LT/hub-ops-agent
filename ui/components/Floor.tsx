@@ -4,12 +4,12 @@ import { Environment, Lightformer } from "@react-three/drei";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { memo, type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { type Lang, type Place, placeName } from "@/lib/copy";
+import { type Lang, type Place, placeName, ui } from "@/lib/copy";
 import { pictures, readouts, stamps } from "@/lib/readout";
 import { ARRIVES, AT, DOCKS, HOME, pose, type Pose, ride } from "@/lib/route";
 import { type Beat, isBad, whoActs } from "@/lib/run";
 import Effects from "./Effects";
-import { Belts, Courier, Dock, Gate, glide, Ground, HUE, leaving, Manager, Mind, Parcel, Post, type Shared, Shelf, Spares, Trail, Vault } from "./Stations";
+import { Belts, Choice, Courier, Dock, Gate, glide, Ground, HUE, leaving, Manager, Mind, Parcel, picking, Post, type Shared, Shelf, Spares, Trail, Vault } from "./Stations";
 import Plinth from "./World";
 
 export { HUE };
@@ -65,6 +65,7 @@ export default function Floor({ beats, focus, elapsed, lang, signs, calm, cover,
     <Plinth key="plinth" />,
     <Belts key="belts" />,
     <Spares key="spares" />,
+    <Choice key="choice" {...shared} />,
     stop("in", <Manager {...shared} />),
     stop("book", <Shelf {...shared} />),
     stop("model", <Mind {...shared} />),
@@ -128,6 +129,7 @@ type Shot = [x: number, y: number, z: number, width: number, height: number, yaw
 const ALL: Shot = [0.9, 0.2, -0.9, 26, 11.5, -0.26, 0.56];
 const WHOLE: Shot = [0.6, 0.5, -0.9, 25.5, 11, 0, 0.62];
 const HALL: Shot = [0, 1.1, -2.4, 19, 7.8, 0, 0.6]; // the machines, while the parcel goes round them
+const CHOICE: Shot = [-3.2, 1.9, 1.2, 13, 6.6, -0.22, 0.36]; // the AI and the playbooks, while it picks one
 const SHOTS: Partial<Record<Place, Shot>> = {
   in: [-5.6, 1.1, 2.4, 12, 7, -0.24, 0.44],
   book: [-6.2, 1.4, 1, 11, 6, -0.3, 0.42],
@@ -155,7 +157,7 @@ function Camera({ now, live, elapsed, calm, cover, view, selected }: Shared & Pi
     if (calm) shot = WHOLE;
     else if (selected) shot = SHOTS[selected] ?? [AT[selected][0], 1.7, -4, 9, 5.6, -0.2, 0.42];
     else if (beat && p) {
-      shot = beat.kind === "tool" || beat.kind === "playbook" ? HALL : (SHOTS[p.stop] ?? WHOLE);
+      shot = beat.kind === "tool" || beat.kind === "playbook" ? HALL : beat.kind === "find" ? CHOICE : (SHOTS[p.stop] ?? WHOLE);
       if (leaving(beat) && t > 1.3) { const { x, z } = ride(t).bike; shot = t > ARRIVES ? [HOME[0] + 3.3, 1, HOME[1] - 0.5, 12, 6.2, 0.16, 0.42] : [x, 1, z - 0.6, 12, 6.6, 0.1, 0.46]; }
     }
     at.current = at.current.map((v, i) => (calm ? shot[i] : glide(v, shot[i], 2.4, delta))) as Shot;
@@ -178,14 +180,15 @@ function Camera({ now, live, elapsed, calm, cover, view, selected }: Shared & Pi
   return null;
 }
 
-const SIGNS: [Place, number, number, number][] = [
+const SIGNS: [Place | "pick", number, number, number][] = [
   ["in", HOME[0], 1.95, HOME[1]],
   ["book", -6.9, 0.3, 0.95],
   ["model", 0, 4.85, 2],
+  ["pick", -4.3, 3.75, 1.45], // on the line from the AI to the playbooks
   ["post", 2.5, 0.1, 3.3],
   ["gate", 5, 2.42, 2.35],
   ["out", 10.95, 2.35, 2],
-  ["data", 0, 3.05, -7.1],
+  ["data", 0, 3.8, -7.1],
   ...DOCKS.map((d): [Place, number, number, number] => [d, AT[d][0], 3.75, -4.4]),
 ];
 const PILL = "rounded-full px-[0.75em] py-[0.2em] leading-snug whitespace-nowrap shadow-[0_1px_3px_rgba(0,0,0,0.12)]";
@@ -194,7 +197,9 @@ const PILL = "rounded-full px-[0.75em] py-[0.2em] leading-snug whitespace-nowrap
 export function Signs({ layer, beat, lang, selected, onStation, size = 13 }: { layer: FloorProps["signs"]; beat?: Beat; lang: Lang; selected?: Place | null; onStation?: (p: Place) => void; size?: number }) {
   return (
     <div ref={layer} className="pointer-events-none absolute inset-0 overflow-hidden [container-type:size]" style={{ fontSize: `${size}px` }}>
-      {SIGNS.map(([p]) => (
+      {SIGNS.map(([p]) => p === "pick" ? (
+        <span key={p} style={{ fontSize: `clamp(10.5px, calc(3.1cqh * var(--shown, 1)), ${size}px)` }} className={`${PILL} absolute top-0 left-0 bg-panel/90 font-medium text-model transition-[color,background-color,opacity] duration-300 will-change-transform data-lit:bg-(--hue) data-lit:text-white data-off:opacity-0 max-sm:not-data-lit:hidden`}>{ui(lang)("picks")}</span>
+      ) : (
         <button key={p} type="button" disabled={!onStation} onClick={() => onStation?.(p)} aria-pressed={selected === p}
           style={{ fontSize: `clamp(10.5px, calc(3.1cqh * var(--shown, 1)), ${size}px)` }} // smaller on a short screen, so the names do not cover each other
           className={`${PILL} pointer-events-auto absolute top-0 left-0 bg-panel/90 font-medium text-ink will-change-transform transition-[color,background-color,opacity] duration-300 enabled:hover:bg-panel disabled:cursor-default aria-pressed:ring-2 aria-pressed:ring-ink data-lit:bg-(--hue) data-lit:z-10 data-lit:text-white data-off:pointer-events-none data-off:opacity-0 max-sm:not-data-lit:hidden`}>
@@ -223,7 +228,7 @@ function PlaceSigns({ layer, now, hue, live, elapsed, cover, over }: Shared & Pi
     const project = (x: number, y: number, z: number) => { v.set(x, y, z).project(camera); return [((v.x + 1) / 2) * size.width, ((1 - v.y) / 2) * size.height]; };
     const signs = SIGNS.map(([place, x, y, z], i) => {
       const el = root.children[i] as HTMLElement;
-      return { place, x, y, z, el, main: now.current?.stop === place, lit: now.current?.stop === place || (place === "data" && reading), width: el.offsetWidth, height: el.offsetHeight };
+      return { place, x, y, z, el, main: now.current?.stop === place, lit: now.current?.stop === place || (place === "data" && reading) || (place === "pick" && picking(beat)), width: el.offsetWidth, height: el.offsetHeight };
     }).sort((a, b) => Number(b.main) - Number(a.main));
     const taken: Box[] = over?.() ?? [];
     const box = root.lastElementChild as HTMLElement;
@@ -235,7 +240,7 @@ function PlaceSigns({ layer, now, hue, live, elapsed, cover, over }: Shared & Pi
       const bike = place === "out" && leaving(beat) ? ride(t).bike : null; // the answer's name travels with it
       const [px, py] = project(bike?.x ?? x, y, bike?.z ?? z);
       const highest = top + height * 0.7, sy = main ? Math.max(highest, py) : py;
-      const room = el.hasAttribute("data-off") ? 12 : 2; // a hidden name needs more room to come back, so it does not flicker
+      const room = el.hasAttribute("data-off") ? 5 : 1; // a hidden name needs more room to come back, so it does not flicker
       const off = v.z > 1 || (!main && (sy < highest + (room > 2 ? 6 : 0) || taken.some(([ox, oy, ow, oh]) => Math.abs(ox - px) < (ow + width) / 2 + room && Math.abs(oy - sy) < (oh + height) / 2 + room)));
       el.toggleAttribute("data-off", off); // its station is out of view, or another name is there already
       if (!off) taken.push([px, sy, width, height]);
