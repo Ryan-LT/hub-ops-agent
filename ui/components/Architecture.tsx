@@ -204,7 +204,7 @@ function Proof({ id, trail, run, lang }: { id: string; trail: Trail; run: Result
       <Mono>{trail.sql.replace(" WHERE", "\nWHERE").replace(" GROUP", "\nGROUP")}</Mono>
       <ul className="mt-3 space-y-1 text-sm text-soft">
         <li><code className="font-mono text-ink">:day</code> {say("is", "là")} {trail.params.day}</li>
-        <li><code className="font-mono text-ink">excluded_by IS NULL</code> {say("skips the lines that cleaning has marked", "bỏ qua các dòng đã bị đánh dấu ở bước làm sạch")}</li>
+        <li><code className="font-mono text-ink">excluded_by IS NULL</code> {say("skips the lines that cleaning left out; a blank shift adds nothing", "bỏ qua các dòng bị loại ở bước làm sạch; ca để trống thì không cộng gì")}</li>
         <li>{say("Result for Thu Duc", "Kết quả cho Thủ Đức")}: <span className="font-semibold text-ink">{hub.confirmed_shippers}</span></li>
       </ul>
     </>

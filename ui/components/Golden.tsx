@@ -9,9 +9,9 @@ import PartNav from "./PartNav";
 import Stack from "./Stack";
 
 const PARTS: { tab: Two; title: Two; intro: Two }[] = [
-  { tab: ["The questions", "Các câu hỏi"], title: ["Golden dataset: 47 questions with known answers", "Golden dataset: 47 câu hỏi đã biết đáp án"], intro: ["After every change, the agent answers all of them again.", "Mỗi lần sửa gì, agent phải trả lời lại tất cả."] },
+  { tab: ["The questions", "Các câu hỏi"], title: ["Golden dataset: 47 questions with known answers", "Golden dataset: 47 câu hỏi đã biết đáp án"], intro: ["After a change, I ask the agent again and compare the score.", "Mỗi lần sửa, tôi hỏi lại agent rồi so điểm."] },
   { tab: ["The right answers", "Đáp án đúng"], title: ["Where a right answer comes from", "Đáp án đúng lấy từ đâu"], intro: ["One question, from start to finish.", "Theo một câu từ đầu đến cuối."] },
-  { tab: ["The score over time", "Điểm qua từng lần sửa"], title: ["A change that makes it worse shows at once", "Sửa mà hỏng chỗ khác là thấy ngay"], intro: ["The questions kept aside give the score to trust.", "Điểm đáng tin là điểm của các câu để riêng."] },
+  { tab: ["The score over time", "Điểm qua từng lần sửa"], title: ["A change that makes it worse shows at once", "Sửa mà hỏng chỗ khác là thấy ngay"], intro: ["The questions kept aside give the fairer score, though they are no longer fully fresh.", "Điểm của các câu để riêng công bằng hơn, dù không còn hoàn toàn khách quan."] },
 ];
 const START = "ST2"; // the 7 shippers missing at Thu Duc, the number the demo is about
 

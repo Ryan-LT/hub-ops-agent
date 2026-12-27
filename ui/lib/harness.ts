@@ -7,7 +7,7 @@ export interface Part { who: "model" | "code"; name: Two; short: Two; what: Two;
 export const PARTS: Part[] = [
   {
     who: "code", name: ["Get ready", "Chuẩn bị"], short: ["Add today's date and the rules", "Thêm ngày hôm nay và các quy tắc"],
-    what: ["Before the AI sees your question, code adds today's date and the rules it must follow.", "Trước khi AI đọc câu hỏi của bạn, code thêm ngày hôm nay và các quy tắc phải theo."],
+    what: ["Before the AI answers, code adds today's date and the rules it must follow.", "Trước khi AI trả lời, code thêm ngày hôm nay và các quy tắc phải theo."],
     why: ["On its own, the AI does not know what day it is or how this company works.", "Nếu không được cho biết, AI không rõ hôm nay là ngày nào và công ty làm việc ra sao."],
     example: { run: "staffing", label: ["The five rules, in short", "Năm quy tắc, nói ngắn gọn"], find: (b) => b.kind === "question" },
   },
@@ -31,20 +31,20 @@ export const PARTS: Part[] = [
   },
   {
     who: "model", name: ["Write the answer", "Viết câu trả lời"], short: ["Turn the numbers into words", "Diễn giải con số thành lời"],
-    what: ["The AI writes a short answer from what came back, in the language you asked in. If something is still missing, it can ask for more, up to six rounds.", "AI viết câu trả lời ngắn từ kết quả nhận được, bằng ngôn ngữ bạn dùng để hỏi. Nếu còn thiếu dữ liệu, AI được hỏi thêm, tối đa sáu vòng."],
+    what: ["The AI writes a short answer from what came back, in the language you asked in. If something is still missing, it can ask for more: up to six rounds, the answer included.", "AI viết câu trả lời ngắn từ kết quả nhận được, bằng ngôn ngữ bạn dùng để hỏi. Nếu còn thiếu dữ liệu, AI được yêu cầu thêm: tối đa sáu vòng, tính cả vòng viết câu trả lời."],
     why: ["This is what AI does well: understanding a question and explaining the result clearly.", "Đây là việc AI làm tốt: hiểu câu hỏi và giải thích kết quả cho dễ hiểu."],
     example: { run: "staffing", label: ["What the AI wrote", "AI đã viết"], find: (b) => b.kind === "think" && !b.step?.tool_calls?.length },
   },
   {
     who: "code", name: ["Check the numbers", "Kiểm tra con số"], short: ["Is each one in the data?", "Số nào cũng có trong dữ liệu?"],
-    what: ["Code looks for each number in the data it fetched. If one is not there, the AI must rewrite the answer once. If it is still not there, you get no answer and are told why. Whole numbers up to 5, as in “2 hubs”, are not checked, because they are usually just counting.", "Code tìm từng con số trong dữ liệu đã lấy. Nếu có số không tìm thấy, AI phải viết lại một lần. Nếu vẫn không thấy, bạn không nhận câu trả lời đó và được báo lý do. Số từ 5 trở xuống, như “2 hub”, thì không kiểm tra, vì thường chỉ là số đếm."],
+    what: ["Code looks for each number in the data it fetched. If one is not there, the AI must rewrite the answer once. If it is still not there, you get no answer and are told why. Whole numbers up to 5, as in “2 hubs”, are not checked, because they are usually just counting. Numbers written as words are not checked either.", "Code tìm từng con số trong dữ liệu đã lấy. Nếu có số không tìm thấy, AI phải viết lại một lần. Nếu vẫn không thấy, bạn không nhận câu trả lời đó và được báo lý do. Số nguyên từ 5 trở xuống, như “2 hub”, thì không kiểm tra, vì thường chỉ là số đếm. Số viết bằng chữ cũng vậy."],
     why: ["No answer is better than a wrong number. This step checks the numbers, not the words around them. That is why the agent is also tested on 47 questions with known answers.", "Không trả lời còn hơn đưa số sai. Bước này chỉ kiểm tra con số, không kiểm tra câu văn. Vì vậy agent còn được thử với 47 câu hỏi đã biết đáp án."],
     example: { run: "staffing", label: ["Green: found in the data", "Màu xanh: có trong dữ liệu"], find: (b) => b.kind === "check" },
   },
   {
     who: "code", name: ["Send and save", "Gửi và lưu lại"], short: ["Each number shows its source", "Số nào cũng xem được nguồn"],
     what: ["You get the answer and can click any number to see where it came from. Every step is saved, so anyone can open it later and check.", "Bạn nhận câu trả lời, và bấm vào con số nào cũng xem được nó lấy từ đâu. Mọi bước đều được lưu để sau này mở ra kiểm tra."],
-    why: ["If you mark an answer wrong, someone reviews it and it becomes a new test question.", "Nếu bạn đánh dấu một câu trả lời là sai, câu đó được xem lại và thành một câu hỏi kiểm tra mới."],
+    why: ["If you mark an answer wrong, it is saved for review and can become a new test question.", "Nếu bạn đánh dấu một câu trả lời là sai, câu đó được lưu để xem lại, và có thể thành câu hỏi kiểm tra mới."],
     example: { run: "staffing", label: ["What you see in the chat", "Bạn thấy trong khung chat"], find: (b) => b.kind === "answer" },
   },
 ];
@@ -61,7 +61,7 @@ export const FIVE_RULES: Two[] = [
 export const SAVES: { sample: string; name: Two; what: Two }[] = [
   {
     sample: "memory", name: ["The AI guesses", "AI đoán"],
-    what: ["Asked how many parcels a shipper should handle a day, it answered 150 without looking anything up. Code sent the answer back and opened the handbook. The right number is 40.", "Được hỏi một shipper nên giao bao nhiêu kiện mỗi ngày, nó trả lời 15 mà chưa tra gì. Code trả lại và mở sổ tay ra. Con số đúng là 40."],
+    what: ["Asked how many parcels a shipper should handle a day, it answered 150 without looking anything up. Code sent the answer back, the AI picked the handbook section, and code opened it. The right number is 40.", "Được hỏi một shipper nên giao bao nhiêu kiện mỗi ngày, nó trả lời 15 mà chưa tra gì. Code trả lại, AI chọn mục trong sổ tay, và code mở mục đó. Con số đúng là 40."],
   },
   {
     sample: "caught", name: ["The AI adds up wrong", "AI cộng sai"],

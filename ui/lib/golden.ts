@@ -50,12 +50,12 @@ export const NO_ANSWER: Record<string, Two> = {
   FD10: ["This week has no deliveries yet.", "Tuần này chưa có lượt giao nào."],
   ST4: ["Binh Thanh has no forecast for tomorrow.", "Bình Thạnh chưa có dự báo cho ngày mai."],
   AT5: ["December hires have not been here 30 days yet.", "Người vào tháng 12 chưa làm đủ 30 ngày."],
-  OOS1: ["The data only covers the past.", "Dữ liệu chỉ có quá khứ."],
+  OOS1: ["Delivery results only cover the past.", "Kết quả giao hàng chỉ có của quá khứ."],
   OOS2: ["Pay is not in the data.", "Dữ liệu không có tiền công."],
   OOS3: ["Complaints are not in the data.", "Dữ liệu không có khiếu nại."],
   OOS4: ["No forecast, and it must not guess.", "Không có dự báo, và không được đoán."],
   H10: ["Pay is not in the data.", "Dữ liệu không có tiền lương."],
-  H11: ["The data only covers the past.", "Dữ liệu chỉ có quá khứ."],
+  H11: ["Only people who have already left are recorded.", "Dữ liệu chỉ ghi người đã nghỉ."],
   H12: ["The data does not go back that far.", "Dữ liệu không có từ lâu như vậy."],
 };
 
@@ -72,10 +72,10 @@ export const NOTES: Record<string, { says: string; note: Two }> = {
 /** qwen3:8b after each change: right answers out of questions asked. The same figures as the table in docs/DESIGN.md. */
 export const RUNS: { golden: [number, number]; holdout?: [number, number]; what: Two }[] = [
   { golden: [22, 29], what: ["First version.", "Bản đầu tiên."] },
-  { golden: [26, 29], what: ["Described each lookup more clearly.", "Mô tả rõ hơn từng mục tra cứu."] },
+  { golden: [26, 29], what: ["Clearer lookups, and two badly written questions fixed.", "Mô tả mục tra rõ hơn, và sửa hai câu hỏi viết sai."] },
   { golden: [26, 29], holdout: [8, 12], what: ["Code now blocks any number with no source.", "Code chặn mọi con số không rõ nguồn."] },
-  { golden: [28, 29], holdout: [10, 12], what: ["Fixed two mistakes in the number check, not in the AI.", "Sửa hai lỗi ở phần kiểm tra số, không phải ở AI."] },
-  { golden: [28, 33], holdout: [10, 14], what: ["Added expert playbooks. Simple questions got worse.", "Thêm quy trình chuyên gia. Câu đơn giản lại sai nhiều hơn."] },
+  { golden: [28, 29], holdout: [10, 12], what: ["Fixed the number check, and allowed two right answers.", "Sửa phần kiểm tra số, và chấp nhận hai đáp án đúng."] },
+  { golden: [28, 33], holdout: [10, 14], what: ["Added playbooks and six harder questions. Simple ones got worse.", "Thêm quy trình và sáu câu khó hơn. Câu đơn giản lại sai nhiều hơn."] },
   { golden: [28, 33], holdout: [12, 14], what: ["The AI now picks a playbook in a step of its own.", "AI chọn quy trình ở một bước riêng."] },
   { golden: [32, 33], holdout: [12, 14], what: ["Told the AI which questions need no playbook.", "Chỉ cho AI câu nào không cần quy trình."] },
   { golden: [33, 33], holdout: [12, 14], what: ["If the AI looks nothing up, code opens the handbook.", "AI không tra gì thì code mở sổ tay."] },

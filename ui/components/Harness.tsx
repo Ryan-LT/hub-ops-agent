@@ -79,6 +79,7 @@ const WAYS: { to: number; points: Point[]; back?: boolean }[] = [
   { to: 1, points: [[X(1), CODE], [X(1), AI], [EDGE(1), AI]] },
   { to: 2, points: [[X(2), AI], [EDGE(2), AI]] },
   { to: 3, points: [[X(3), AI], [X(4), AI], [X(4), CODE - HALF - 9]] },
+  { to: 3, points: [[X(2), AI], [X(2), CODE], [EDGE(3), CODE]] }, // a playbook needs no request: code runs it at once
   { to: 4, points: [[X(4), CODE], [X(4.75), CODE], [X(4.75), AI + HALF + 9]] },
   { to: 5, points: [[X(5), AI], [X(6), AI], [X(6), CODE - HALF - 9]] },
   { to: 6, points: [[X(6), CODE], [EDGE(6), CODE]] },
@@ -119,7 +120,8 @@ function Flow({ at, lang, onPick }: { at: number; lang: Lang; onPick: (i: number
           })}
         </svg>
         <Note x={X(4)} y={24}>{say("Something missing? Ask again", "Còn thiếu thì yêu cầu thêm")}</Note>
-        <Note x={X(5)} y={CODE + 28}>{say("Not in the data?\nRewrite once", "Không có trong dữ liệu\nthì viết lại một lần")}</Note>
+        <Note x={EDGE(2.25)} y={CODE}>{say("Playbook picked?\nCode runs it", "Có chọn quy trình\nthì code chạy luôn")}</Note>
+        <Note x={X(5)} y={CODE + 28}>{say("Not in the data?\nRewrite once, then block", "Không có trong dữ liệu:\nviết lại một lần, rồi chặn")}</Note>
         <ol>
           {PARTS.map((p, i) => (
             <li key={i} className="absolute px-2" style={{ left: EDGE(i), width: `${100 / 7}%`, top: (p.who === "model" ? AI : CODE) - HALF, height: HALF * 2 }}>

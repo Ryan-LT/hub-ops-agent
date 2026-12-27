@@ -21,7 +21,7 @@ const PARTS: Record<Part, { name: Two; idle: Two; how: Two; code: string }> = {
       "Mô hình mở, chạy ngay trên máy này. Nó chọn công cụ và viết câu trả lời, không truy cập trực tiếp vào dữ liệu."],
   },
   cache: {
-    name: ["Cache", "Cache"], idle: ["Reads things once", "Chỉ đọc một lần"], code: "hubops/agent.py  usage()",
+    name: ["Cache", "Cache"], idle: ["Reads things once", "Chỉ đọc một lần"], code: "Ollama, read by hubops/agent.py  usage()",
     how: ["Every turn of the agent loop starts with the same instructions and tool list. The model server remembers that part, so it only reads what is new. Answers are never cached: each question reads the data again.",
       "Vòng nào của agent loop cũng mở đầu bằng cùng một phần chỉ dẫn và danh sách công cụ. Máy chủ mô hình nhớ sẵn phần đó nên chỉ đọc phần mới. Câu trả lời thì không được cache: câu hỏi nào cũng đọc lại dữ liệu."],
   },
@@ -31,9 +31,9 @@ const PARTS: Record<Part, { name: Two; idle: Two; how: Two; code: string }> = {
       "Mô hình chỉ được yêu cầu dùng công cụ. Code kiểm tra từng yêu cầu rồi mới chạy."],
   },
   rag: {
-    name: ["Documents (RAG)", "Tài liệu (RAG)"], idle: ["Playbooks, handbook", "Quy trình, sổ tay"], code: "hubops/agent.py  find_playbook(), find_section()\nhubops/tools.py  read_handbook()",
-    how: ["The model chooses a document by name, and code gives it the full text. There is no vector search: with only seven documents, the whole list fits in the prompt. A larger library would need a search index here.",
-      "Mô hình chọn tài liệu theo tên, code đưa cho nó toàn bộ nội dung. Không dùng tìm kiếm vector: chỉ có bảy tài liệu nên liệt kê hết được trong prompt. Nếu tài liệu nhiều lên, chỗ này sẽ cần chỉ mục tìm kiếm."],
+    name: ["Documents", "Tài liệu"], idle: ["Playbooks, handbook", "Quy trình, sổ tay"], code: "hubops/agent.py  find_playbook(), find_section()\nhubops/playbooks.py  run_playbook()\nhubops/tools.py  read_handbook()",
+    how: ["The model chooses by name. For the handbook, code gives it the full section. For a playbook, code runs the steps and gives it the findings. There is no vector search: with only seven choices, the whole list fits in the prompt. A larger library would need a search index here.",
+      "Mô hình chọn theo tên. Với sổ tay, code đưa nguyên văn mục đó. Với quy trình, code chạy các bước rồi đưa kết quả. Không dùng tìm kiếm vector: chỉ có bảy lựa chọn nên liệt kê hết được trong prompt. Nếu tài liệu nhiều lên, chỗ này sẽ cần chỉ mục tìm kiếm."],
   },
   data: {
     name: ["Data tools", "Công cụ dữ liệu"], idle: ["SQL written in advance", "SQL viết sẵn"], code: "hubops/tools.py\nhubops/clean.py",
@@ -42,13 +42,13 @@ const PARTS: Record<Part, { name: Two; idle: Two; how: Two; code: string }> = {
   },
   check: {
     name: ["Number check", "Kiểm tra số"], idle: ["Checks every number", "Kiểm từng con số"], code: "hubops/agent.py  number_check()",
-    how: ["Every number in the draft must appear in a tool result, the question or today's date. If one does not, the model gets one rewrite; if it is still wrong, the answer is not sent. When nothing was looked up, a number copied from the question does not count either. Whole numbers up to 5 are not checked, and neither is the wording.",
-      "Mọi con số trong bản nháp phải có trong kết quả công cụ, câu hỏi hoặc ngày hôm nay. Nếu không, mô hình được viết lại một lần; vẫn sai thì câu trả lời không được gửi. Khi chưa tra gì cả thì số chép lại từ câu hỏi cũng không được tính. Số nguyên từ 5 trở xuống và câu chữ không được kiểm."],
+    how: ["Every number in the draft must appear in a tool result, the question or today's date. If one does not, the model gets one rewrite; if it is still wrong, the answer is not sent. When nothing was looked up, a number copied from the question does not count either. Whole numbers up to 5, numbers written as words and the wording are not checked.",
+      "Mọi con số trong bản nháp phải có trong kết quả công cụ, câu hỏi hoặc ngày hôm nay. Nếu không, mô hình được viết lại một lần; vẫn sai thì câu trả lời không được gửi. Khi chưa tra gì cả thì số chép lại từ câu hỏi cũng không được tính. Số nguyên từ 5 trở xuống, số viết bằng chữ và câu chữ không được kiểm."],
   },
   trace: {
     name: ["Answer", "Trả lời"], idle: ["Every step saved", "Lưu mọi bước"], code: "hubops/agent.py  ask(), record_feedback()",
-    how: ["Each question is saved as one line of JSON, with every model call, tool call, SQL query and check. An answer marked wrong is reviewed and becomes a test for the next version.",
-      "Mỗi câu hỏi được lưu thành một dòng JSON, gồm từng lần gọi mô hình, gọi công cụ, câu SQL và lần kiểm tra. Câu bị đánh dấu sai sẽ được xem lại và thành bài kiểm tra cho phiên bản sau."],
+    how: ["Each question is saved as one line of JSON, with every model call, tool call and SQL query, and the final number check. An answer marked wrong is saved for review and can become a new test question.",
+      "Mỗi câu hỏi được lưu thành một dòng JSON, gồm từng lần gọi mô hình, gọi công cụ, câu SQL và lần kiểm tra số cuối cùng. Câu bị đánh dấu sai được lưu để xem lại, và có thể thành câu hỏi kiểm tra mới."],
   },
 };
 export const part = (p: Part, lang: Lang) => ({ name: pick(lang, PARTS[p].name), idle: pick(lang, PARTS[p].idle), how: pick(lang, PARTS[p].how), code: PARTS[p].code });
@@ -64,7 +64,7 @@ export function partsOf(b: Beat): Part[] {
   const source: Part = b.tool === "read_handbook" ? "rag" : "data";
   switch (b.kind) {
     case "question": return ["harness", "chat"];
-    case "find": case "section": return ["model", "rag", "cache"]; // a model call: it picks from the list, code opens the document
+    case "find": case "section": return ["model", "rag", "cache"]; // a model call: it picks from the list, code opens the section or runs the playbook
     case "think": case "rewrite": return ["model", "cache"];
     case "tool": return b.running || b.step?.trace?.refused ? ["permission"] : [source, "permission"];
     case "playbook": return b.running ? ["permission", "rag"] : ["data", "rag", "permission"];

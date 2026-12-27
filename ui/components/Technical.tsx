@@ -54,7 +54,7 @@ function Diagram({ run, beat, open, lang, model, onOpen }: { run?: Run; beat?: B
       <div className="grid min-w-[53rem] grid-cols-[5.2rem_0.8rem_6rem_0.8rem_minmax(0,1fr)_0.8rem_6.4rem_0.8rem_6.6rem] items-center gap-x-1.5">
         {node("chat")}<Arrow />{node("harness")}<Arrow />
         <div className="rounded-2xl border border-line px-3 pt-2 pb-2.5">
-          <p className="mb-2 flex justify-between text-xs text-soft"><span className="font-semibold text-ink">{say("Agent loop", "Vòng lặp (agent loop)")}</span><span className="tabular-nums">{turn ? say(`turn ${turn} of at most ${run!.start?.limits?.steps ?? 6}`, `vòng ${turn}, tối đa ${run!.start?.limits?.steps ?? 6}`) : say("at most 6 turns", "tối đa 6 vòng")}</span></p>
+          <p className="mb-2 flex justify-between text-xs text-soft"><span className="font-semibold text-ink">{say("Agent loop", "Vòng lặp (agent loop)")}</span><span className="tabular-nums">{turn ? say(`turn ${turn} of at most ${run!.start?.limits?.steps ?? 6}`, `vòng ${turn}, tối đa ${run!.start?.limits?.steps ?? 6}`) : say("at most 6 turns, after the playbook step", "tối đa 6 vòng, sau bước chọn quy trình")}</span></p>
           <div className="grid grid-cols-[minmax(0,1fr)_0.8rem_minmax(0,1fr)_0.8rem_minmax(0,1.1fr)] items-center gap-x-1.5">
             <div className="space-y-2">{node("model")}{node("cache")}</div><Arrow />
             {node("permission")}<Arrow />
@@ -244,7 +244,7 @@ function Inside({ p, run, recorded, beat, lang, model }: { p: Part; run?: Run; r
         [state("tool"), say("The tool is on the list", "Công cụ có trong danh sách"), say("There are five: the four lookups and the one that runs a playbook. None can change data.", "Có năm công cụ: bốn mục tra cứu và một công cụ chạy quy trình. Không cái nào sửa được dữ liệu.")],
         [state("arguments"), say("The inputs are the ones this tool takes", "Tham số đúng loại công cụ này nhận"), say("Anything extra is refused, not ignored.", "Có tham số lạ thì từ chối, không bỏ qua.")],
         [state("values"), say("The values are real", "Giá trị có thật"), say("The hub, date or handbook section must exist.", "Hub, ngày hoặc mục sổ tay phải tồn tại.")],
-        [beat ? !refused : null, say("The database is read-only", "Cơ sở dữ liệu chỉ đọc"), say("The SQL is written in advance, and the database itself refuses any change.", "Câu SQL viết sẵn, và chính cơ sở dữ liệu từ chối mọi thay đổi.")],
+        [beat && !refused ? true : null, say("The database is read-only", "Cơ sở dữ liệu chỉ đọc"), say("The SQL is written in advance, and the database itself refuses any change.", "Câu SQL viết sẵn, và chính cơ sở dữ liệu từ chối mọi thay đổi.")],
       ];
       return (
         <>

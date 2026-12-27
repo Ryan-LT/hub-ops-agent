@@ -154,7 +154,7 @@ function Review({ page, lang }: { page: RawPage; lang: Lang }) {
         </table></div>
       )}
       <h2 className="mt-8 text-[1.4rem] font-semibold">{say("Unusual numbers", "Con số bất thường")}</h2>
-      <p className="max-w-[92ch] text-soft">{say("Each time the files are cleaned, code compares every forecast, the newest day of scans and how often each problem appears with an ordinary day. Less than half or more than twice is worth a look.", "Mỗi lần làm sạch, code so từng dự báo, ngày giao hàng mới nhất và tần suất của từng vấn đề với một ngày bình thường. Ít hơn một nửa hoặc nhiều hơn gấp đôi thì cần xem lại.")}</p>
+      <p className="max-w-[92ch] text-soft">{say("Each time the files are cleaned, code compares every forecast, the newest day of scans and how often each problem appears with an ordinary day. For forecasts and scans, less than half or more than twice is worth a look. For problems, only more than twice.", "Mỗi lần làm sạch, code so từng dự báo, ngày giao hàng mới nhất và tần suất của từng vấn đề với một ngày bình thường. Với dự báo và lượt giao, ít hơn một nửa hoặc nhiều hơn gấp đôi thì cần xem lại. Với các vấn đề thì chỉ khi hơn gấp đôi.")}</p>
       {page.alerts.length ? (
         <ul className="mt-3 space-y-2 text-sm">{page.alerts.map((a) => <li key={`${a.kind}-${a.subject}-${a.day}`} className="rounded-xl bg-tight-wash px-4 py-2.5"><span className="font-medium tabular-nums">{a.day}</span> · {about(a)}</li>)}</ul>
       ) : <p className="mt-3 inline-block rounded-xl bg-code-wash px-4 py-2.5 text-sm">{say("Nothing unusual in these files.", "Không có gì bất thường trong các file này.")}</p>}

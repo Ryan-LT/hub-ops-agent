@@ -13,6 +13,7 @@ export const CODE: Record<string, Piece> = {
   same: { file: "hubops/clean.py", from: "def hub_id(", to: "def reason_code(", key: ["named = {HUB_ALIASES[", "return f\"SP{int(m.group()):04d}\""] },
   marked: { file: "hubops/clean.py", from: "    kept = None", to: "    db.executemany(\"INSERT INTO scans", key: ["<= DEDUP_WINDOW_S", "s[8] = kept[0]", "s[9].append(\"D1\")"] },
   unknown: { file: "hubops/clean.py", from: "def odd(", to: "def build(", key: ["return not usual / 2 <= value <= usual * 2", "if rows >= 20 and today > 2 * share:"] },
+  rules: { file: "hubops/clean.py", from: "RULES = {", to: "SCHEMA = ", key: [] },
   swap: { file: "hubops/clean.py", from: "def build(", key: ["log = load(db, raw)", "new.replace(db_path)"] },
   answerkey: { file: "tests/test_data_and_tools.py", from: "    def test_staffing_tomorrow(", to: "    def test_the_gap_to_the_target_is_said_in_words(", key: ["truth = KEY[", "h[\"confirmed_shippers\"], k["] },
   numbercheck: { file: "hubops/agent.py", from: "def number_check(", key: ["allowed = allowed_numbers(", "bad.append(tok)"] },
