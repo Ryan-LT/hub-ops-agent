@@ -23,4 +23,4 @@
 - The agent does not forecast; anything beyond its four lookup tools and two playbooks gets a clear refusal.
 - The small local model (qwen3:8b) still misses some questions; every answer carries its trace.
 - The eval: 47 questions written by me, scored automatically; the pilot replaces it with the managers' own.
-- No user interface or sign-in yet: a pilot runs inside their chat tool, with single sign-on.
+- The web page is a local demo with no sign-in yet: a pilot runs inside their chat tool, with single sign-on.

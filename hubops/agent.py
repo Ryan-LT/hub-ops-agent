@@ -48,6 +48,8 @@ TRACE_DIR = Path(os.environ.get("HUBOPS_TRACE_DIR", ROOT / "traces"))
 FEEDBACK_FILE = Path(os.environ.get("HUBOPS_FEEDBACK", ROOT / "feedback" / "feedback.jsonl"))
 TEMPERATURE = float(os.environ.get("HUBOPS_TEMPERATURE", "0"))  # 0: repeatable runs; the eval can raise it
 MAX_STEPS = 6
+NUM_CTX = 8192  # tokens the model can hold at once
+LIVE_BATCH = 64  # tokens read at a time in the live view: the page draws with the same graphics card, and long turns make it stutter
 log = logging.getLogger("hubops")
 log.addHandler(logging.NullHandler())  # the app (ask.py) decides where logs go
 
@@ -106,15 +108,30 @@ def numbers(text: str) -> list:
     return [(m.start(1), m.group(1)) for m in NUMBER.finditer(text) if m.group(1)]
 
 
-def chat_ollama(messages: list, tool_schemas: list, model: str) -> dict:
+def chat_ollama(messages: list, tool_schemas: list, model: str, on_token: Optional[Callable] = None) -> dict:
     """One model call; returns Ollama's response ({"message": ..., token counts}).
+    With on_token, each piece of text is also passed on as it is written (the UI shows it live).
     Swap this function to use vLLM or any OpenAI-compatible server instead."""
-    body = {"model": model, "messages": messages, "tools": tool_schemas, "stream": False, "think": False,
-            "options": {"temperature": TEMPERATURE, "num_ctx": 8192}}  # explicit: past its default Ollama truncates without an error
+    body = {"model": model, "messages": messages, "tools": tool_schemas, "stream": bool(on_token), "think": False,
+            "options": {"temperature": TEMPERATURE, "num_ctx": NUM_CTX}}  # explicit: past its default Ollama truncates without an error
+    if on_token:
+        body["options"]["num_batch"], body["keep_alive"] = LIVE_BATCH, "1h"  # Ollama drops a model after 5 idle minutes: a talk is longer
     req = urllib.request.Request(f"{OLLAMA_URL}/api/chat", json.dumps(body).encode(),
                                  {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=900) as r:
-        return json.load(r)
+        if not on_token:
+            return json.load(r)
+        text, calls, last = "", [], {}
+        for line in r:
+            last = json.loads(line)
+            if "error" in last:
+                raise RuntimeError(last["error"])
+            piece = last.get("message", {})
+            calls += piece.get("tool_calls") or []
+            if piece.get("content"):
+                text += piece["content"]
+                on_token(piece["content"])
+        return {**last, "message": {"role": "assistant", "content": text, **({"tool_calls": calls} if calls else {})}}
 
 
 def why_stopped(e: Exception, model: str) -> str:
@@ -213,9 +230,11 @@ def strip_think(text: str) -> str:
 
 # ---- the loop ---------------------------------------------------------------
 def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None, save_trace: bool = True,
-        history: Optional[list] = None, playbooks: bool = True) -> dict:
+        history: Optional[list] = None, playbooks: bool = True, on_event: Optional[Callable] = None) -> dict:
     """Answer one question. `history` is earlier results of this conversation, for follow-ups ("and Go Vap?").
-    playbooks=False skips the playbook step, to measure what the expert playbooks add."""
+    playbooks=False skips the playbook step, to measure what the expert playbooks add.
+    on_event(kind, **data) is told about each step as it happens, for a live view (hubops/live.py)."""
+    emit = on_event or (lambda kind, **data: None)
     db = db or connect()
     trace_id, started = uuid.uuid4().hex[:12], time.time()
     history = history or []
@@ -231,8 +250,11 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
     earlier = [c["result"] for turn in history for c in turn["tool_calls"]]  # numbers a follow-up may reuse
     calls, steps, answer, nudged = [], [], None, False
     log.info("%s question=%r model=%s prompt=%s", trace_id, question, model, prompt_version())
+    emit("start", trace_id=trace_id, question=question, model=model, prompt_version=prompt_version(),
+         playbooks=playbooks, history_turns=len(history))
 
     def call_model(schemas: list, kind: str) -> dict:
+        emit("step_start", type=kind)
         t0 = time.time()
         resp = chat(messages, schemas, model)
         msg = resp["message"]
@@ -247,9 +269,11 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         steps.append(step)
         log.info("%s %s %.2fs tokens=%s/%s tool_calls=%s", trace_id, kind, step["seconds"], step["prompt_tokens"],
                  step["output_tokens"], [t["name"] for t in step["tool_calls"] or []])
+        emit("step_end", step=step)
         return msg
 
     def run(name: str, args: dict) -> dict:
+        emit("step_start", type="tool", tool=name, args=args)
         t0 = time.time()
         result, trace = tools.run_tool(name, args, db)
         call = {"tool": name, "args": args, "result": result, "trace": trace, "seconds": round(time.time() - t0, 3)}
@@ -257,10 +281,15 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
         steps.append({"type": "tool", **call})
         log.info("%s tool %s(%s) %.3fs%s", trace_id, name, json.dumps(args, ensure_ascii=False), call["seconds"],
                  f" error={result['error']!r}" if "error" in result else "")
+        emit("step_end", step=steps[-1])
         messages.append({"role": "tool", "tool_name": name, "content": json.dumps(result, ensure_ascii=False)})
         return result
 
-    pick = find_playbook(asked, model, chat, steps, trace_id) if playbooks else None
+    pick = None
+    if playbooks:
+        emit("step_start", type="find")
+        pick = find_playbook(asked, model, chat, steps, trace_id)
+        emit("step_end", step=steps[-1], pick=pick)
     if pick:  # shown to the model as its own call, so the loop and the number check treat it like any tool result
         messages.append({"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "run_playbook",
                                                                                          "arguments": pick}}]})
@@ -273,7 +302,10 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
             if not calls and not nudged:  # answered from memory
                 nudged = True
                 log.info("%s answered without a tool: sent back once", trace_id)
+                emit("nudge")
+                emit("step_start", type="section")
                 section = find_section(asked, model, chat, steps, trace_id)
+                emit("step_end", step=steps[-1], pick={"name": section} if section else None)
                 if section:  # a reminder alone is not enough: qwen3:8b often repeats its guess, so the guess is dropped
                     messages[-1] = {"role": "assistant", "content": "", "tool_calls": [
                         {"function": {"name": "read_handbook", "arguments": {"section": section}}}]}
@@ -301,6 +333,7 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
 
     results = [c["result"] for c in calls]
     check = number_check(answer, question, results, earlier)
+    emit("check", check=check, draft=answer)
     rewritten = False
     if not check["ok"]:
         log.warning("%s number check failed: %s", trace_id, check["ungrounded"])
@@ -308,6 +341,7 @@ def ask(question: str, model: str = MODEL, chat: Callable = chat_ollama, db=None
                          + ", ".join(check["ungrounded"]) + ". Rewrite the answer using only numbers from the tool results."})
         retry = strip_think(call_model([], "rewrite").get("content", "")) or answer  # an empty rewrite fixes nothing
         retry_check = number_check(retry, question, results, earlier)
+        emit("check", check=retry_check, draft=retry)
         answer, check, rewritten = retry, retry_check, True  # still wrong: blocked below, naming the last draft's numbers
     draft, blocked = answer, not check["ok"]
     if blocked:  # fail closed: a number nobody can trace never reaches the user

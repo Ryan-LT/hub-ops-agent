@@ -132,6 +132,18 @@ def _diagnose(db, play: dict, hid: str, run_tool: Callable, cache: dict) -> dict
             "facts": {k: v for k, v in f.items() if v is not None}, "not_checked_missing_data": not_checked}
 
 
+def lookups(name: str, hub: Optional[str] = None) -> list:
+    """The tool calls a playbook makes, in order, each one once, so a view can show them as they happen."""
+    play, calls = PLAYBOOKS.get(name, {}), []
+    steps = PLAYBOOKS.get(play.get("for_each_hub"), play).get("steps", [])
+    for hid in HUB_NAMES if "for_each_hub" in play else filter(None, [hub_id(hub or "")]):
+        for step in steps:
+            call = {"tool": step["tool"], **{k: v.format(hub=hid) for k, v in step["args"].items()}}
+            if call not in calls:
+                calls.append(call)
+    return calls
+
+
 def _rank(h: dict) -> tuple:
     """Most urgent first: a hub that must act today comes before any number of smaller findings."""
     worst = {name: n for n, name in SEVERITY.items()}[h["findings"][0]["severity"]] if h["priority"] else 0  # sorted: first is worst

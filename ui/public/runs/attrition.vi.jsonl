@@ -1,0 +1,164 @@
+{"kind": "start", "t": 0.002, "trace_id": "c068ec37fd3f", "question": "Tỷ lệ shipper mới nghỉ trong 30 ngày đầu có đang tăng không?", "model": "qwen3:8b", "prompt_version": "70e1e202", "playbooks": true, "history_turns": 0, "limits": {"steps": 6, "context": 8192}}
+{"kind": "step_start", "t": 0.002, "type": "find"}
+{"kind": "prompt", "t": 0.002, "messages": [{"role": "system", "tool": null, "content": "Match the question to one of these expert playbooks, or to none.\n- diagnose_hub: why a hub's failed deliveries went up, or what is wrong at one hub\n- monday_review: which hubs need attention first this week, and what to do at each\n\nChoose a playbook only when the question asks WHY a hub's results changed, what is WRONG at a hub,\nor which hub needs attention FIRST. Everything else is \"none\": one figure, how much something changed,\nwhich hub is highest or lowest on one measure, a rule, a definition, a forecast.\nExamples:\n- \"Why is District 7 doing worse than last month?\" -> diagnose_hub, District 7\n- \"Anything at Binh Thanh I should worry about?\" -> diagnose_hub, Binh Thanh\n- \"Where should I start this week?\" -> monday_review\n- \"By how much did District 7's rate move?\" -> none\n- \"Which hub has the lowest rate?\" -> none\n- \"Is Binh Thanh short of shippers tomorrow?\" -> none\nHubs: District 7, Thu Duc, Binh Thanh, Go Vap.\nReply with JSON only: {\"playbook\": \"<name or none>\", \"hub\": \"<hub name, or null>\"}"}, {"role": "user", "tool": null, "content": "Tỷ lệ shipper mới nghỉ trong 30 ngày đầu có đang tăng không?"}], "tools": []}
+{"kind": "token", "t": 0.132, "text": "{\""}
+{"kind": "token", "t": 0.155, "text": "play"}
+{"kind": "token", "t": 0.178, "text": "book"}
+{"kind": "token", "t": 0.201, "text": "\":"}
+{"kind": "token", "t": 0.224, "text": " \""}
+{"kind": "token", "t": 0.247, "text": "none"}
+{"kind": "token", "t": 0.27, "text": "\","}
+{"kind": "token", "t": 0.293, "text": " \""}
+{"kind": "token", "t": 0.316, "text": "hub"}
+{"kind": "token", "t": 0.339, "text": "\":"}
+{"kind": "token", "t": 0.363, "text": " null"}
+{"kind": "token", "t": 0.385, "text": "}"}
+{"kind": "step_end", "t": 0.409, "step": {"type": "find", "seconds": 0.41, "prompt_tokens": 302, "cached_tokens": 271, "output_tokens": 13, "load_ms": 1, "read_ms": 95, "write_ms": 277, "tool_calls": null, "content": "{\"playbook\": \"none\", \"hub\": null}"}, "pick": null}
+{"kind": "step_start", "t": 0.409, "type": "model"}
+{"kind": "prompt", "t": 0.409, "messages": [{"role": "system", "tool": null, "content": "You are Hub Ops Assistant for the operations team of a last-mile delivery company in Ho Chi Minh City.\nToday is 2026-12-21 (Monday). Hubs: District 7, Thu Duc, Binh Thanh, Go Vap.\n\nRules:\n1. For any question about deliveries, staffing, shippers or company rules, call a tool first. Never answer from memory.\n   Company rules and standards (parcels per shipper, targets, escalation, onboarding) are in read_handbook.\n2. Use only numbers that appear in the tool results, exactly as written there. Never calculate, estimate or round.\n3. If the tools cannot answer (no data for that period, a missing forecast, or a question outside these tools),\n   start your answer with \"I can't answer that from the data:\" and say why in one sentence. Do not guess.\n   Answer the parts you can, if any. Never swap in a different question: past figures are not a forecast.\n4. Mention a data note from a tool when it changes the answer, such as a hub with no forecast.\n5. Answer in the language of the question. Lead with the answer in one sentence, then at most 4 short bullets."}, {"role": "user", "tool": null, "content": "Tỷ lệ shipper mới nghỉ trong 30 ngày đầu có đang tăng không?\n(Answer in Vietnamese. If the tools cannot answer, start with \"Tôi không trả lời được từ dữ liệu:\".)"}], "tools": ["failed_deliveries", "staffing_gap", "early_attrition", "read_handbook"]}
+{"kind": "step_end", "t": 1.083, "step": {"type": "model", "seconds": 0.67, "prompt_tokens": 1090, "cached_tokens": 1035, "output_tokens": 21, "load_ms": 1, "read_ms": 168, "write_ms": 478, "tool_calls": [{"index": 0, "name": "early_attrition", "arguments": {"hub": "all"}}], "content": null}}
+{"kind": "step_start", "t": 1.083, "type": "tool", "tool": "early_attrition", "args": {"hub": "all"}}
+{"kind": "step_end", "t": 1.084, "step": {"type": "tool", "tool": "early_attrition", "args": {"hub": "all"}, "result": {"definition": "share of new shippers who left within 30 days of their start date, by hiring month", "hub": "all hubs", "cohorts": [{"month": "2026-06", "hired": 19, "left_within_30d": 3, "rate_pct": 15.8, "complete": true}, {"month": "2026-07", "hired": 20, "left_within_30d": 3, "rate_pct": 15.0, "complete": true}, {"month": "2026-08", "hired": 19, "left_within_30d": 3, "rate_pct": 15.8, "complete": true}, {"month": "2026-09", "hired": 19, "left_within_30d": 4, "rate_pct": 21.1, "complete": true}, {"month": "2026-10", "hired": 19, "left_within_30d": 5, "rate_pct": 26.3, "complete": true}, {"month": "2026-11", "hired": 14, "left_within_30d": 5, "complete": false, "rate_so_far_pct": 35.7, "note": "incomplete: only hires up to 2026-11-21 have had 30 days (14 of 20); do not use for the trend"}], "trend": "rising", "trend_basis": "2026-06 cohort 15.8% vs 2026-10 cohort 26.3% (complete cohorts only)", "change_pct_points": 10.5, "by_hub_recent": {"hires": "2026-09-01 to 2026-11-21", "hubs": [{"hub": "Thu Duc", "hired": 14, "left_within_30d": 8, "rate_pct": 57.1}, {"hub": "Binh Thanh", "hired": 12, "left_within_30d": 2, "rate_pct": 16.7}, {"hub": "Go Vap", "hired": 12, "left_within_30d": 2, "rate_pct": 16.7}, {"hub": "District 7", "hired": 14, "left_within_30d": 2, "rate_pct": 14.3}], "highest": "Thu Duc"}, "not_measurable_yet": "26 shippers hired after 2026-11-21 have not reached 30 days yet", "data_notes": ["4 shippers have no start date in HR and are left out (rule M3)"]}, "trace": {"sql": ["SELECT substr(start_date, 1, 7) AS cohort, COUNT(*) AS hired, SUM(end_date IS NOT NULL AND julianday(end_date) - julianday(start_date) < 30) AS left_30d\nFROM shippers WHERE start_date BETWEEN :since AND :measurable_until AND (:hub IS NULL OR home_hub = :hub)\nGROUP BY cohort ORDER BY cohort", "SELECT substr(start_date, 1, 7) AS cohort, COUNT(*) AS n FROM shippers\nWHERE start_date >= :since AND (:hub IS NULL OR home_hub = :hub) GROUP BY cohort", "SELECT home_hub, COUNT(*) AS hired, SUM(end_date IS NOT NULL AND julianday(end_date) - julianday(start_date) < 30) AS left_30d\nFROM shippers WHERE start_date BETWEEN :recent_from AND :measurable_until GROUP BY home_hub", "SELECT COUNT(*) FROM shippers WHERE start_date IS NULL AND (:hub IS NULL OR home_hub = :hub)"], "params": {"since": "2026-06-01", "measurable_until": "2026-11-21", "hub": null, "recent_from": "2026-09-01"}, "rules": ["M3"], "rows": 110}, "seconds": 0.001}, "rule_notes": {"M3": "No start date in HR: left out of 30-day attrition cohorts"}}
+{"kind": "step_start", "t": 1.084, "type": "model"}
+{"kind": "prompt", "t": 1.084, "messages": [{"role": "system", "tool": null, "content": "You are Hub Ops Assistant for the operations team of a last-mile delivery company in Ho Chi Minh City.\nToday is 2026-12-21 (Monday). Hubs: District 7, Thu Duc, Binh Thanh, Go Vap.\n\nRules:\n1. For any question about deliveries, staffing, shippers or company rules, call a tool first. Never answer from memory.\n   Company rules and standards (parcels per shipper, targets, escalation, onboarding) are in read_handbook.\n2. Use only numbers that appear in the tool results, exactly as written there. Never calculate, estimate or round.\n3. If the tools cannot answer (no data for that period, a missing forecast, or a question outside these tools),\n   start your answer with \"I can't answer that from the data:\" and say why in one sentence. Do not guess.\n   Answer the parts you can, if any. Never swap in a different question: past figures are not a forecast.\n4. Mention a data note from a tool when it changes the answer, such as a hub with no forecast.\n5. Answer in the language of the question. Lead with the answer in one sentence, then at most 4 short bullets."}, {"role": "user", "tool": null, "content": "Tỷ lệ shipper mới nghỉ trong 30 ngày đầu có đang tăng không?\n(Answer in Vietnamese. If the tools cannot answer, start with \"Tôi không trả lời được từ dữ liệu:\".)"}, {"role": "assistant", "tool": null, "content": "[{\"id\": \"call_ubvr2e3k\", \"function\": {\"index\": 0, \"name\": \"early_attrition\", \"arguments\": {\"hub\": \"all\"}}}]"}, {"role": "tool", "tool": "early_attrition", "content": "{\"definition\": \"share of new shippers who left within 30 days of their start date, by hiring month\", \"hub\": \"all hubs\", \"cohorts\": [{\"month\": \"2026-06\", \"hired\": 19, \"left_within_30d\": 3, \"rate_pct\": 15.8, \"complete\": true}, {\"month\": \"2026-07\", \"hired\": 20, \"left_within_30d\": 3, \"rate_pct\": 15.0, \"complete\": true}, {\"month\": \"2026-08\", \"hired\": 19, \"left_within_30d\": 3, \"rate_pct\": 15.8, \"complete\": true}, {\"month\": \"2026-09\", \"hired\": 19, \"left_within_30d\": 4, \"rate_pct\": 21.1, \"complete\": true}, {\"month\": \"2026-10\", \"hired\": 19, \"left_within_30d\": 5, \"rate_pct\": 26.3, \"complete\": true}, {\"month\": \"2026-11\", \"hired\": 14, \"left_within_30d\": 5, \"complete\": false, \"rate_so_far_pct\": 35.7, \"note\": \"incomplete: only hires up to 2026-11-21 have had 30 days (14 of 20); do not use for the trend\"}], \"trend\": \"rising\", \"trend_basis\": \"2026-06 cohort 15.8% vs 2026-10 cohort 26.3% (complete cohorts only)\", \"change_pct_points\": 10.5, \"by_hub_recent\": {\"hires\": \"2026-09-01 to 2026-11-21\", \"hubs\": [{\"hub\": \"Thu Duc\", \"hired\": 14, \"left_within_30d\": 8, \"rate_pct\": 57.1}, {\"hub\": \"Binh Thanh\", \"hired\": 12, \"left_within_30d\": 2, \"rate_pct\": 16.7}, {\"hub\": \"Go Vap\", \"hired\": 12, \"left_within_30d\": 2, \"rate_pct\": 16.7}, {\"hub\": \"District 7\", \"hired\": 14, \"left_within_30d\": 2, \"rate_pct\": 14.3}], \"highest\": \"Thu Duc\"}, \"not_measurable_yet\": \"26 shippers hired after 2026-11-21 have not reached 30 days yet\", \"data_notes\": [\"4 shippers have no start date in HR and are left out (rule M3)\"]}"}], "tools": ["failed_deliveries", "staffing_gap", "early_attrition", "read_handbook"]}
+{"kind": "token", "t": 2.771, "text": "T"}
+{"kind": "token", "t": 2.798, "text": "ỷ"}
+{"kind": "token", "t": 2.822, "text": " lệ"}
+{"kind": "token", "t": 2.846, "text": " ship"}
+{"kind": "token", "t": 2.87, "text": "per"}
+{"kind": "token", "t": 2.894, "text": " mới"}
+{"kind": "token", "t": 2.918, "text": " nghỉ"}
+{"kind": "token", "t": 2.942, "text": " trong"}
+{"kind": "token", "t": 2.966, "text": " "}
+{"kind": "token", "t": 2.989, "text": "3"}
+{"kind": "token", "t": 3.013, "text": "0"}
+{"kind": "token", "t": 3.036, "text": " ngày"}
+{"kind": "token", "t": 3.061, "text": " đầu"}
+{"kind": "token", "t": 3.084, "text": " đang"}
+{"kind": "token", "t": 3.108, "text": " tăng"}
+{"kind": "token", "t": 3.131, "text": ","}
+{"kind": "token", "t": 3.155, "text": " với"}
+{"kind": "token", "t": 3.179, "text": " xu"}
+{"kind": "token", "t": 3.203, "text": " hướng"}
+{"kind": "token", "t": 3.227, "text": " từ"}
+{"kind": "token", "t": 3.251, "text": " "}
+{"kind": "token", "t": 3.276, "text": "1"}
+{"kind": "token", "t": 3.3, "text": "5"}
+{"kind": "token", "t": 3.326, "text": "."}
+{"kind": "token", "t": 3.351, "text": "8"}
+{"kind": "token", "t": 3.376, "text": "%"}
+{"kind": "token", "t": 3.401, "text": " ("}
+{"kind": "token", "t": 3.426, "text": "th"}
+{"kind": "token", "t": 3.451, "text": "áng"}
+{"kind": "token", "t": 3.477, "text": " "}
+{"kind": "token", "t": 3.502, "text": "6"}
+{"kind": "token", "t": 3.527, "text": "/"}
+{"kind": "token", "t": 3.553, "text": "2"}
+{"kind": "token", "t": 3.578, "text": "0"}
+{"kind": "token", "t": 3.603, "text": "2"}
+{"kind": "token", "t": 3.627, "text": "6"}
+{"kind": "token", "t": 3.651, "text": ")"}
+{"kind": "token", "t": 3.675, "text": " lên"}
+{"kind": "token", "t": 3.699, "text": " "}
+{"kind": "token", "t": 3.723, "text": "2"}
+{"kind": "token", "t": 3.747, "text": "6"}
+{"kind": "token", "t": 3.771, "text": "."}
+{"kind": "token", "t": 3.795, "text": "3"}
+{"kind": "token", "t": 3.82, "text": "%"}
+{"kind": "token", "t": 3.843, "text": " ("}
+{"kind": "token", "t": 3.867, "text": "th"}
+{"kind": "token", "t": 3.891, "text": "áng"}
+{"kind": "token", "t": 3.915, "text": " "}
+{"kind": "token", "t": 3.938, "text": "1"}
+{"kind": "token", "t": 3.962, "text": "0"}
+{"kind": "token", "t": 3.986, "text": "/"}
+{"kind": "token", "t": 4.011, "text": "2"}
+{"kind": "token", "t": 4.035, "text": "0"}
+{"kind": "token", "t": 4.059, "text": "2"}
+{"kind": "token", "t": 4.083, "text": "6"}
+{"kind": "token", "t": 4.108, "text": ")."}
+{"kind": "token", "t": 4.131, "text": " \n\n"}
+{"kind": "token", "t": 4.156, "text": "-"}
+{"kind": "token", "t": 4.18, "text": " T"}
+{"kind": "token", "t": 4.205, "text": "ỷ"}
+{"kind": "token", "t": 4.229, "text": " lệ"}
+{"kind": "token", "t": 4.253, "text": " tăng"}
+{"kind": "token", "t": 4.277, "text": " "}
+{"kind": "token", "t": 4.301, "text": "1"}
+{"kind": "token", "t": 4.325, "text": "0"}
+{"kind": "token", "t": 4.349, "text": "."}
+{"kind": "token", "t": 4.373, "text": "5"}
+{"kind": "token", "t": 4.397, "text": " điểm"}
+{"kind": "token", "t": 4.421, "text": " phần"}
+{"kind": "token", "t": 4.445, "text": " trăm"}
+{"kind": "token", "t": 4.469, "text": " giữa"}
+{"kind": "token", "t": 4.493, "text": " các"}
+{"kind": "token", "t": 4.517, "text": " nhóm"}
+{"kind": "token", "t": 4.542, "text": " có"}
+{"kind": "token", "t": 4.566, "text": " dữ"}
+{"kind": "token", "t": 4.589, "text": " liệu"}
+{"kind": "token", "t": 4.613, "text": " đầy"}
+{"kind": "token", "t": 4.637, "text": " đủ"}
+{"kind": "token", "t": 4.661, "text": ".\n"}
+{"kind": "token", "t": 4.685, "text": "-"}
+{"kind": "token", "t": 4.709, "text": " Hub"}
+{"kind": "token", "t": 4.733, "text": " Thu"}
+{"kind": "token", "t": 4.758, "text": " Duc"}
+{"kind": "token", "t": 4.783, "text": " có"}
+{"kind": "token", "t": 4.807, "text": " tỷ"}
+{"kind": "token", "t": 4.832, "text": " lệ"}
+{"kind": "token", "t": 4.857, "text": " ca"}
+{"kind": "token", "t": 4.882, "text": "o"}
+{"kind": "token", "t": 4.906, "text": " nhất"}
+{"kind": "token", "t": 4.93, "text": " trong"}
+{"kind": "token", "t": 4.955, "text": " thời"}
+{"kind": "token", "t": 4.979, "text": " g"}
+{"kind": "token", "t": 5.004, "text": "ian"}
+{"kind": "token", "t": 5.028, "text": " gần"}
+{"kind": "token", "t": 5.053, "text": " đây"}
+{"kind": "token", "t": 5.077, "text": " với"}
+{"kind": "token", "t": 5.101, "text": " "}
+{"kind": "token", "t": 5.127, "text": "5"}
+{"kind": "token", "t": 5.152, "text": "7"}
+{"kind": "token", "t": 5.176, "text": "."}
+{"kind": "token", "t": 5.201, "text": "1"}
+{"kind": "token", "t": 5.225, "text": "%"}
+{"kind": "token", "t": 5.249, "text": ".\n"}
+{"kind": "token", "t": 5.273, "text": "-"}
+{"kind": "token", "t": 5.298, "text": " Có"}
+{"kind": "token", "t": 5.323, "text": " "}
+{"kind": "token", "t": 5.348, "text": "2"}
+{"kind": "token", "t": 5.373, "text": "6"}
+{"kind": "token", "t": 5.396, "text": " ship"}
+{"kind": "token", "t": 5.421, "text": "per"}
+{"kind": "token", "t": 5.445, "text": " mới"}
+{"kind": "token", "t": 5.469, "text": " được"}
+{"kind": "token", "t": 5.493, "text": " tuyển"}
+{"kind": "token", "t": 5.517, "text": " dụng"}
+{"kind": "token", "t": 5.541, "text": " sau"}
+{"kind": "token", "t": 5.565, "text": " ngày"}
+{"kind": "token", "t": 5.59, "text": " "}
+{"kind": "token", "t": 5.615, "text": "2"}
+{"kind": "token", "t": 5.64, "text": "0"}
+{"kind": "token", "t": 5.664, "text": "2"}
+{"kind": "token", "t": 5.69, "text": "6"}
+{"kind": "token", "t": 5.715, "text": "-"}
+{"kind": "token", "t": 5.741, "text": "1"}
+{"kind": "token", "t": 5.765, "text": "1"}
+{"kind": "token", "t": 5.79, "text": "-"}
+{"kind": "token", "t": 5.814, "text": "2"}
+{"kind": "token", "t": 5.839, "text": "1"}
+{"kind": "token", "t": 5.863, "text": " và"}
+{"kind": "token", "t": 5.888, "text": " chưa"}
+{"kind": "token", "t": 5.912, "text": " đủ"}
+{"kind": "token", "t": 5.936, "text": " "}
+{"kind": "token", "t": 5.96, "text": "3"}
+{"kind": "token", "t": 5.984, "text": "0"}
+{"kind": "token", "t": 6.008, "text": " ngày"}
+{"kind": "token", "t": 6.032, "text": " để"}
+{"kind": "token", "t": 6.056, "text": " đánh"}
+{"kind": "token", "t": 6.08, "text": " giá"}
+{"kind": "token", "t": 6.104, "text": "."}
+{"kind": "step_end", "t": 6.128, "step": {"type": "model", "seconds": 5.04, "prompt_tokens": 1789, "cached_tokens": 1086, "output_tokens": 139, "load_ms": 1, "read_ms": 1682, "write_ms": 3357, "tool_calls": null, "content": "Tỷ lệ shipper mới nghỉ trong 30 ngày đầu đang tăng, với xu hướng từ 15.8% (tháng 6/2026) lên 26.3% (tháng 10/2026). \n\n- Tỷ lệ tăng 10.5 điểm phần trăm giữa các nhóm có dữ liệu đầy đủ.\n- Hub Thu Duc có tỷ lệ cao nhất trong thời gian gần đây với 57.1%.\n- Có 26 shipper mới được tuyển dụng sau ngày 2026-11-21 và chưa đủ 30 ngày để đánh giá."}}
+{"kind": "check", "t": 6.131, "check": {"ok": true, "checked": 14, "ungrounded": []}, "draft": "Tỷ lệ shipper mới nghỉ trong 30 ngày đầu đang tăng, với xu hướng từ 15.8% (tháng 6/2026) lên 26.3% (tháng 10/2026). \n\n- Tỷ lệ tăng 10.5 điểm phần trăm giữa các nhóm có dữ liệu đầy đủ.\n- Hub Thu Duc có tỷ lệ cao nhất trong thời gian gần đây với 57.1%.\n- Có 26 shipper mới được tuyển dụng sau ngày 2026-11-21 và chưa đủ 30 ngày để đánh giá."}
+{"kind": "done", "t": 6.137, "result": {"trace_id": "c068ec37fd3f", "time": "2026-12-22T19:40:02", "model": "qwen3:8b", "prompt_version": "70e1e202", "temperature": 0.0, "playbooks": true, "data_today": "2026-12-21", "question": "Tỷ lệ shipper mới nghỉ trong 30 ngày đầu có đang tăng không?", "history_turns": 0, "answer": "Tỷ lệ shipper mới nghỉ trong 30 ngày đầu đang tăng, với xu hướng từ 15.8% (tháng 6/2026) lên 26.3% (tháng 10/2026). \n\n- Tỷ lệ tăng 10.5 điểm phần trăm giữa các nhóm có dữ liệu đầy đủ.\n- Hub Thu Duc có tỷ lệ cao nhất trong thời gian gần đây với 57.1%.\n- Có 26 shipper mới được tuyển dụng sau ngày 2026-11-21 và chưa đủ 30 ngày để đánh giá.", "blocked": false, "draft": null, "tool_calls": [{"tool": "early_attrition", "args": {"hub": "all"}, "result": {"definition": "share of new shippers who left within 30 days of their start date, by hiring month", "hub": "all hubs", "cohorts": [{"month": "2026-06", "hired": 19, "left_within_30d": 3, "rate_pct": 15.8, "complete": true}, {"month": "2026-07", "hired": 20, "left_within_30d": 3, "rate_pct": 15.0, "complete": true}, {"month": "2026-08", "hired": 19, "left_within_30d": 3, "rate_pct": 15.8, "complete": true}, {"month": "2026-09", "hired": 19, "left_within_30d": 4, "rate_pct": 21.1, "complete": true}, {"month": "2026-10", "hired": 19, "left_within_30d": 5, "rate_pct": 26.3, "complete": true}, {"month": "2026-11", "hired": 14, "left_within_30d": 5, "complete": false, "rate_so_far_pct": 35.7, "note": "incomplete: only hires up to 2026-11-21 have had 30 days (14 of 20); do not use for the trend"}], "trend": "rising", "trend_basis": "2026-06 cohort 15.8% vs 2026-10 cohort 26.3% (complete cohorts only)", "change_pct_points": 10.5, "by_hub_recent": {"hires": "2026-09-01 to 2026-11-21", "hubs": [{"hub": "Thu Duc", "hired": 14, "left_within_30d": 8, "rate_pct": 57.1}, {"hub": "Binh Thanh", "hired": 12, "left_within_30d": 2, "rate_pct": 16.7}, {"hub": "Go Vap", "hired": 12, "left_within_30d": 2, "rate_pct": 16.7}, {"hub": "District 7", "hired": 14, "left_within_30d": 2, "rate_pct": 14.3}], "highest": "Thu Duc"}, "not_measurable_yet": "26 shippers hired after 2026-11-21 have not reached 30 days yet", "data_notes": ["4 shippers have no start date in HR and are left out (rule M3)"]}, "trace": {"sql": ["SELECT substr(start_date, 1, 7) AS cohort, COUNT(*) AS hired, SUM(end_date IS NOT NULL AND julianday(end_date) - julianday(start_date) < 30) AS left_30d\nFROM shippers WHERE start_date BETWEEN :since AND :measurable_until AND (:hub IS NULL OR home_hub = :hub)\nGROUP BY cohort ORDER BY cohort", "SELECT substr(start_date, 1, 7) AS cohort, COUNT(*) AS n FROM shippers\nWHERE start_date >= :since AND (:hub IS NULL OR home_hub = :hub) GROUP BY cohort", "SELECT home_hub, COUNT(*) AS hired, SUM(end_date IS NOT NULL AND julianday(end_date) - julianday(start_date) < 30) AS left_30d\nFROM shippers WHERE start_date BETWEEN :recent_from AND :measurable_until GROUP BY home_hub", "SELECT COUNT(*) FROM shippers WHERE start_date IS NULL AND (:hub IS NULL OR home_hub = :hub)"], "params": {"since": "2026-06-01", "measurable_until": "2026-11-21", "hub": null, "recent_from": "2026-09-01"}, "rules": ["M3"], "rows": 110}, "seconds": 0.001}], "number_check": {"ok": true, "checked": 14, "ungrounded": []}, "rewritten": false, "model_calls": 3, "seconds": 6.1, "tokens": {"prompt": 3181, "output": 173}}, "sources": [{"text": "30", "at": 29, "call": 0, "path": "definition"}, {"text": "15.8", "at": 68, "call": 0, "path": "cohorts[0].rate_pct"}, {"text": "6", "at": 81, "call": 0, "path": "cohorts[0].month"}, {"text": "2026", "at": 83, "call": 0, "path": "cohorts[0].month"}, {"text": "26.3", "at": 93, "call": 0, "path": "cohorts[4].rate_pct"}, {"text": "10", "at": 106, "call": 0, "path": "cohorts[4].month"}, {"text": "2026", "at": 109, "call": 0, "path": "cohorts[4].month"}, {"text": "10.5", "at": 131, "call": 0, "path": "change_pct_points"}, {"text": "57.1", "at": 244, "call": 0, "path": "by_hub_recent.hubs[0].rate_pct"}, {"text": "26", "at": 256, "call": 0, "path": "not_measurable_yet"}, {"text": "2026", "at": 296, "call": 0, "path": "cohorts[5].note"}, {"text": "11", "at": 301, "call": 0, "path": "cohorts[5].note"}, {"text": "21", "at": 304, "call": 0, "path": "cohorts[5].note"}, {"text": "30", "at": 318, "call": 0, "path": "cohorts[5].note"}]}

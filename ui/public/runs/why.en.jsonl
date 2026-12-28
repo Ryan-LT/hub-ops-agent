@@ -1,0 +1,210 @@
+{"kind": "start", "t": 0.002, "trace_id": "c70b9e427cf7", "question": "Why did Thu Duc's failed-delivery rate go up last week?", "model": "qwen3:8b", "prompt_version": "70e1e202", "playbooks": true, "history_turns": 0, "limits": {"steps": 6, "context": 8192}}
+{"kind": "step_start", "t": 0.002, "type": "find"}
+{"kind": "prompt", "t": 0.002, "messages": [{"role": "system", "tool": null, "content": "Match the question to one of these expert playbooks, or to none.\n- diagnose_hub: why a hub's failed deliveries went up, or what is wrong at one hub\n- monday_review: which hubs need attention first this week, and what to do at each\n\nChoose a playbook only when the question asks WHY a hub's results changed, what is WRONG at a hub,\nor which hub needs attention FIRST. Everything else is \"none\": one figure, how much something changed,\nwhich hub is highest or lowest on one measure, a rule, a definition, a forecast.\nExamples:\n- \"Why is District 7 doing worse than last month?\" -> diagnose_hub, District 7\n- \"Anything at Binh Thanh I should worry about?\" -> diagnose_hub, Binh Thanh\n- \"Where should I start this week?\" -> monday_review\n- \"By how much did District 7's rate move?\" -> none\n- \"Which hub has the lowest rate?\" -> none\n- \"Is Binh Thanh short of shippers tomorrow?\" -> none\nHubs: District 7, Thu Duc, Binh Thanh, Go Vap.\nReply with JSON only: {\"playbook\": \"<name or none>\", \"hub\": \"<hub name, or null>\"}"}, {"role": "user", "tool": null, "content": "Why did Thu Duc's failed-delivery rate go up last week?"}], "tools": []}
+{"kind": "token", "t": 0.131, "text": "{\""}
+{"kind": "token", "t": 0.155, "text": "play"}
+{"kind": "token", "t": 0.178, "text": "book"}
+{"kind": "token", "t": 0.202, "text": "\":"}
+{"kind": "token", "t": 0.226, "text": " \""}
+{"kind": "token", "t": 0.249, "text": "di"}
+{"kind": "token", "t": 0.273, "text": "agn"}
+{"kind": "token", "t": 0.296, "text": "ose"}
+{"kind": "token", "t": 0.319, "text": "_hub"}
+{"kind": "token", "t": 0.343, "text": "\","}
+{"kind": "token", "t": 0.366, "text": " \""}
+{"kind": "token", "t": 0.39, "text": "hub"}
+{"kind": "token", "t": 0.414, "text": "\":"}
+{"kind": "token", "t": 0.437, "text": " \""}
+{"kind": "token", "t": 0.46, "text": "Thu"}
+{"kind": "token", "t": 0.483, "text": " Duc"}
+{"kind": "token", "t": 0.506, "text": "\"}"}
+{"kind": "step_end", "t": 0.531, "step": {"type": "find", "seconds": 0.53, "prompt_tokens": 298, "cached_tokens": 271, "output_tokens": 18, "load_ms": 1, "read_ms": 95, "write_ms": 399, "tool_calls": null, "content": "{\"playbook\": \"diagnose_hub\", \"hub\": \"Thu Duc\"}"}, "pick": {"name": "diagnose_hub", "hub": "Thu Duc"}}
+{"kind": "step_start", "t": 0.531, "type": "tool", "tool": "run_playbook", "args": {"name": "diagnose_hub", "hub": "Thu Duc"}, "visits": [{"tool": "failed_deliveries", "period": "last_week", "hub": "Thu Duc"}, {"tool": "failed_deliveries", "period": "week_before_last", "hub": "Thu Duc"}, {"tool": "staffing_gap", "date": "tomorrow", "hub": "Thu Duc"}, {"tool": "early_attrition"}]}
+{"kind": "step_end", "t": 0.555, "step": {"type": "tool", "tool": "run_playbook", "args": {"name": "diagnose_hub", "hub": "Thu Duc"}, "result": {"playbook": "diagnose_hub", "steps": ["Failed deliveries last week, with the reasons", "The week before, to see what changed", "Whether the hub is short of shippers tomorrow", "Whether the hub's new shippers leave in their first month"], "hub": "Thu Duc", "headline": "18.9% of deliveries failed last week, up 3.5 points from 15.4% the week before. The target is 10.0%.", "priority": 13, "findings": [{"rule": "understaffed_routes", "severity": "act today", "finding": "Likely cause: 'shipper ran out of time' went from 31.1% to 44.7% of failed deliveries, and the hub is 7 shippers short for tomorrow too. That points to too few shippers for the parcels, not to customer problems.", "next_step": "Fix staffing first (the shortfall below); calling customers will not bring this rate down.", "source": "handbook: reason_codes and escalation; the 5-point rise is an assumption to confirm with a hub manager"}, {"rule": "short_tomorrow", "severity": "act today", "finding": "7 shippers short for tomorrow (16.5 confirmed, 23 required).", "next_step": "Request part-time shippers from the city pool by 15:00 today. If the pool cannot cover it, agree with the area manager which routes move to the next day, before 18:00.", "source": "handbook: escalation"}, {"rule": "above_target", "severity": "this week", "finding": "18.9% of delivery attempts failed last week, 8.9 points above the 10.0% target.", "next_step": "Look at which reason grew before acting: the fix for overloaded routes is not the fix for unreachable customers.", "source": "handbook: failed_deliveries"}, {"rule": "routes_overloaded", "severity": "this week", "finding": "'Shipper ran out of time' went from 31.1% to 44.7% of failed deliveries: routes look overloaded.", "next_step": "Check the hub's staffing before anything else: too few shippers for the parcels shows up as this reason.", "source": "handbook: reason_codes; the 5-point rise is an assumption to confirm with a hub manager"}, {"rule": "new_shippers_leaving", "severity": "this week", "finding": "57.1% of the hub's recent new shippers left within 30 days, against 26.9% across all hubs.", "next_step": "Check that the day-7 and day-21 check-ins happen, and ask leavers why: the data has no exit reasons.", "source": "handbook: onboarding; the 10-point gap is an assumption to confirm with a hub manager"}, {"rule": "rising", "severity": "watch", "finding": "The rate rose 3.5 points on the week before (15.4%).", "next_step": "Compare the reasons week on week to see what changed.", "source": "assumption to confirm: the 2-point threshold"}], "facts": {"rate": 18.9, "rate_prev": 15.4, "rate_change": 3.5, "target": 10.0, "no_reason_pct": 2.6, "time_share": 44.7, "time_share_prev": 31.1, "required": 23, "confirmed": 16.5, "short_by": 7, "below_target_by": 10, "target_with_buffer": 26, "forecast_missing": 0, "attrition_rate": 57.1, "attrition_company": 26.9, "above_target_by": 8.9, "time_share_change": 13.6, "attrition_vs_company": 30.2}, "not_checked_missing_data": [], "note": "The first sentence of the answer gives the rate last week, the rate the week before and the change, as in the headline. Findings are listed most urgent first: report every 'act today' finding with its next step, even when the question is about something else. They come from the expert rules in knowledge/rules.json, applied by code. Next steps are recommendations for the hub manager to approve: the agent does not act on them."}, "trace": {"source": "knowledge/playbooks.json, knowledge/rules.json", "rows": 9472, "rules": ["C1", "C2", "D1", "H1", "I1", "M1", "M2", "M3", "N1", "N2", "R1", "R2", "R3", "S1", "S2", "T1", "U1"], "sql": ["SELECT hub_id, COUNT(*) AS attempts, SUM(status = 'FAILED') AS failed\nFROM scans WHERE duplicate_of IS NULL AND status <> 'UNKNOWN' AND scan_date BETWEEN :start AND :end\n  AND (:hub IS NULL OR hub_id = :hub)\nGROUP BY hub_id", "SELECT reason_code, COUNT(*) AS n\nFROM scans WHERE duplicate_of IS NULL AND status = 'FAILED' AND scan_date BETWEEN :start AND :end\n  AND (:hub IS NULL OR hub_id = :hub)\nGROUP BY reason_code ORDER BY n DESC", "SELECT COUNT(*) FROM scans\nWHERE duplicate_of IS NOT NULL AND scan_date BETWEEN :start AND :end AND (:hub IS NULL OR hub_id = :hub)", "SELECT COUNT(*) FROM scans\nWHERE duplicate_of IS NULL AND status = 'UNKNOWN' AND scan_date BETWEEN :start AND :end AND (:hub IS NULL OR hub_id = :hub)", "SELECT subject, day, value, usual FROM alerts\nWHERE kind = 'scans' AND day BETWEEN :start AND :end AND (:hub IS NULL OR subject = :hub)", "SELECT hub_id, SUM(fte) AS confirmed, SUM(fte IS NULL) AS unconfirmed\nFROM roster WHERE roster_date = :day AND excluded_by IS NULL GROUP BY hub_id", "SELECT hub_id, parcels, usual, flagged_by FROM forecast WHERE forecast_date = :day", "SELECT excluded_by, hub_id, shipper_id, shipper_raw FROM roster\nWHERE roster_date = :day AND excluded_by IS NOT NULL ORDER BY excluded_by", "SELECT substr(start_date, 1, 7) AS cohort, COUNT(*) AS hired, SUM(end_date IS NOT NULL AND julianday(end_date) - julianday(start_date) < 30) AS left_30d\nFROM shippers WHERE start_date BETWEEN :since AND :measurable_until AND (:hub IS NULL OR home_hub = :hub)\nGROUP BY cohort ORDER BY cohort", "SELECT substr(start_date, 1, 7) AS cohort, COUNT(*) AS n FROM shippers\nWHERE start_date >= :since AND (:hub IS NULL OR home_hub = :hub) GROUP BY cohort", "SELECT home_hub, COUNT(*) AS hired, SUM(end_date IS NOT NULL AND julianday(end_date) - julianday(start_date) < 30) AS left_30d\nFROM shippers WHERE start_date BETWEEN :recent_from AND :measurable_until GROUP BY home_hub", "SELECT COUNT(*) FROM shippers WHERE start_date IS NULL AND (:hub IS NULL OR home_hub = :hub)"], "params": [{"tool": "failed_deliveries", "hub": "HUB-TD", "period": "last_week"}, {"tool": "failed_deliveries", "hub": "HUB-TD", "period": "week_before_last"}, {"tool": "staffing_gap", "date": "tomorrow", "hub": "HUB-TD"}, {"tool": "early_attrition"}]}, "seconds": 0.024}, "rule_notes": {"C1": "On the roster but HR says they have left: HR wins on employment, not counted", "C2": "Shipper ID not in HR: not counted, listed for the hub lead", "D1": "Same parcel, shipper and status re-uploaded within 5 minutes (offline re-sync): first kept, rest flagged and left out of every metric", "H1": "Hub written many ways ('Q7', 'hub q7', 'Quận 7'): mapped to the hub ID", "I1": "Hand-typed shipper ID ('sp-42', '42', 'SP 0042'): normalised to SP0042", "M1": "No shift entered: counted as unconfirmed, not as capacity", "M2": "No forecast for a hub and day: staffing need not estimated (never imputed)", "M3": "No start date in HR: left out of 30-day attrition cohorts", "N1": "Parcel count exported as text ('812.0'): parsed to a whole number", "N2": "Less than half or more than twice the hub's usual day: used as it is, with a warning in the answer", "R1": "Free-text failure reason (Vietnamese, unaccented, English) mapped to a reason code by keyword", "R2": "Failed scan with no reason: coded not_recorded, never guessed", "R3": "Reason text matching no keyword: coded unclassified, listed so the map can be extended", "S1": "Status in mixed case ('failed', 'Fail'): normalised to DELIVERED / FAILED", "S2": "Status that is neither delivered nor failed ('RETURNED'): coded UNKNOWN, left out of every metric", "T1": "Old app version writes dd/mm/yyyy HH:MM: parsed day-first, stored as ISO", "U1": "Same shipper listed twice on the same day: counted once"}}
+{"kind": "step_start", "t": 0.555, "type": "model"}
+{"kind": "prompt", "t": 0.555, "messages": [{"role": "system", "tool": null, "content": "You are Hub Ops Assistant for the operations team of a last-mile delivery company in Ho Chi Minh City.\nToday is 2026-12-21 (Monday). Hubs: District 7, Thu Duc, Binh Thanh, Go Vap.\n\nRules:\n1. For any question about deliveries, staffing, shippers or company rules, call a tool first. Never answer from memory.\n   Company rules and standards (parcels per shipper, targets, escalation, onboarding) are in read_handbook.\n2. Use only numbers that appear in the tool results, exactly as written there. Never calculate, estimate or round.\n3. If the tools cannot answer (no data for that period, a missing forecast, or a question outside these tools),\n   start your answer with \"I can't answer that from the data:\" and say why in one sentence. Do not guess.\n   Answer the parts you can, if any. Never swap in a different question: past figures are not a forecast.\n4. Mention a data note from a tool when it changes the answer, such as a hub with no forecast.\n5. Answer in the language of the question. Lead with the answer in one sentence, then at most 4 short bullets."}, {"role": "user", "tool": null, "content": "Why did Thu Duc's failed-delivery rate go up last week?"}, {"role": "assistant", "tool": null, "content": "[{\"function\": {\"name\": \"run_playbook\", \"arguments\": {\"name\": \"diagnose_hub\", \"hub\": \"Thu Duc\"}}}]"}, {"role": "tool", "tool": "run_playbook", "content": "{\"playbook\": \"diagnose_hub\", \"steps\": [\"Failed deliveries last week, with the reasons\", \"The week before, to see what changed\", \"Whether the hub is short of shippers tomorrow\", \"Whether the hub's new shippers leave in their first month\"], \"hub\": \"Thu Duc\", \"headline\": \"18.9% of deliveries failed last week, up 3.5 points from 15.4% the week before. The target is 10.0%.\", \"priority\": 13, \"findings\": [{\"rule\": \"understaffed_routes\", \"severity\": \"act today\", \"finding\": \"Likely cause: 'shipper ran out of time' went from 31.1% to 44.7% of failed deliveries, and the hub is 7 shippers short for tomorrow too. That points to too few shippers for the parcels, not to customer problems.\", \"next_step\": \"Fix staffing first (the shortfall below); calling customers will not bring this rate down.\", \"source\": \"handbook: reason_codes and escalation; the 5-point rise is an assumption to confirm with a hub manager\"}, {\"rule\": \"short_tomorrow\", \"severity\": \"act today\", \"finding\": \"7 shippers short for tomorrow (16.5 confirmed, 23 required).\", \"next_step\": \"Request part-time shippers from the city pool by 15:00 today. If the pool cannot cover it, agree with the area manager which routes move to the next day, before 18:00.\", \"source\": \"handbook: escalation\"}, {\"rule\": \"above_target\", \"severity\": \"this week\", \"finding\": \"18.9% of delivery attempts failed last week, 8.9 points above the 10.0% target.\", \"next_step\": \"Look at which reason grew before acting: the fix for overloaded routes is not the fix for unreachable customers.\", \"source\": \"handbook: failed_deliveries\"}, {\"rule\": \"routes_overloaded\", \"severity\": \"this week\", \"finding\": \"'Shipper ran out of time' went from 31.1% to 44.7% of failed deliveries: routes look overloaded.\", \"next_step\": \"Check the hub's staffing before anything else: too few shippers for the parcels shows up as this reason.\", \"source\": \"handbook: reason_codes; the 5-point rise is an assumption to confirm with a hub manager\"}, {\"rule\": \"new_shippers_leaving\", \"severity\": \"this week\", \"finding\": \"57.1% of the hub's recent new shippers left within 30 days, against 26.9% across all hubs.\", \"next_step\": \"Check that the day-7 and day-21 check-ins happen, and ask leavers why: the data has no exit reasons.\", \"source\": \"handbook: onboarding; the 10-point gap is an assumption to confirm with a hub manager\"}, {\"rule\": \"rising\", \"severity\": \"watch\", \"finding\": \"The rate rose 3.5 points on the week before (15.4%).\", \"next_step\": \"Compare the reasons week on week to see what changed.\", \"source\": \"assumption to confirm: the 2-point threshold\"}], \"facts\": {\"rate\": 18.9, \"rate_prev\": 15.4, \"rate_change\": 3.5, \"target\": 10.0, \"no_reason_pct\": 2.6, \"time_share\": 44.7, \"time_share_prev\": 31.1, \"required\": 23, \"confirmed\": 16.5, \"short_by\": 7, \"below_target_by\": 10, \"target_with_buffer\": 26, \"forecast_missing\": 0, \"attrition_rate\": 57.1, \"attrition_company\": 26.9, \"above_target_by\": 8.9, \"time_share_change\": 13.6, \"attrition_vs_company\": 30.2}, \"not_checked_missing_data\": [], \"note\": \"The first sentence of the answer gives the rate last week, the rate the week before and the change, as in the headline. Findings are listed most urgent first: report every 'act today' finding with its next step, even when the question is about something else. They come from the expert rules in knowledge/rules.json, applied by code. Next steps are recommendations for the hub manager to approve: the agent does not act on them.\"}"}], "tools": ["failed_deliveries", "staffing_gap", "early_attrition", "read_handbook"]}
+{"kind": "token", "t": 3.187, "text": "Last"}
+{"kind": "token", "t": 3.216, "text": " week"}
+{"kind": "token", "t": 3.241, "text": ","}
+{"kind": "token", "t": 3.266, "text": " Thu"}
+{"kind": "token", "t": 3.292, "text": " Duc"}
+{"kind": "token", "t": 3.317, "text": "'s"}
+{"kind": "token", "t": 3.342, "text": " failed"}
+{"kind": "token", "t": 3.367, "text": "-del"}
+{"kind": "token", "t": 3.391, "text": "ivery"}
+{"kind": "token", "t": 3.417, "text": " rate"}
+{"kind": "token", "t": 3.442, "text": " rose"}
+{"kind": "token", "t": 3.468, "text": " to"}
+{"kind": "token", "t": 3.492, "text": " "}
+{"kind": "token", "t": 3.516, "text": "1"}
+{"kind": "token", "t": 3.542, "text": "8"}
+{"kind": "token", "t": 3.566, "text": "."}
+{"kind": "token", "t": 3.59, "text": "9"}
+{"kind": "token", "t": 3.615, "text": "%,"}
+{"kind": "token", "t": 3.64, "text": " up"}
+{"kind": "token", "t": 3.665, "text": " "}
+{"kind": "token", "t": 3.691, "text": "3"}
+{"kind": "token", "t": 3.715, "text": "."}
+{"kind": "token", "t": 3.739, "text": "5"}
+{"kind": "token", "t": 3.763, "text": " points"}
+{"kind": "token", "t": 3.787, "text": " from"}
+{"kind": "token", "t": 3.811, "text": " "}
+{"kind": "token", "t": 3.835, "text": "1"}
+{"kind": "token", "t": 3.86, "text": "5"}
+{"kind": "token", "t": 3.884, "text": "."}
+{"kind": "token", "t": 3.908, "text": "4"}
+{"kind": "token", "t": 3.934, "text": "%"}
+{"kind": "token", "t": 3.959, "text": " the"}
+{"kind": "token", "t": 3.983, "text": " week"}
+{"kind": "token", "t": 4.008, "text": " before"}
+{"kind": "token", "t": 4.033, "text": "."}
+{"kind": "token", "t": 4.058, "text": " The"}
+{"kind": "token", "t": 4.083, "text": " likely"}
+{"kind": "token", "t": 4.109, "text": " cause"}
+{"kind": "token", "t": 4.135, "text": " is"}
+{"kind": "token", "t": 4.16, "text": " that"}
+{"kind": "token", "t": 4.185, "text": " \""}
+{"kind": "token", "t": 4.211, "text": "ship"}
+{"kind": "token", "t": 4.236, "text": "per"}
+{"kind": "token", "t": 4.262, "text": " ran"}
+{"kind": "token", "t": 4.286, "text": " out"}
+{"kind": "token", "t": 4.312, "text": " of"}
+{"kind": "token", "t": 4.338, "text": " time"}
+{"kind": "token", "t": 4.363, "text": "\""}
+{"kind": "token", "t": 4.388, "text": " increased"}
+{"kind": "token", "t": 4.415, "text": " from"}
+{"kind": "token", "t": 4.442, "text": " "}
+{"kind": "token", "t": 4.467, "text": "3"}
+{"kind": "token", "t": 4.492, "text": "1"}
+{"kind": "token", "t": 4.517, "text": "."}
+{"kind": "token", "t": 4.544, "text": "1"}
+{"kind": "token", "t": 4.569, "text": "%"}
+{"kind": "token", "t": 4.594, "text": " to"}
+{"kind": "token", "t": 4.618, "text": " "}
+{"kind": "token", "t": 4.643, "text": "4"}
+{"kind": "token", "t": 4.668, "text": "4"}
+{"kind": "token", "t": 4.693, "text": "."}
+{"kind": "token", "t": 4.718, "text": "7"}
+{"kind": "token", "t": 4.742, "text": "%"}
+{"kind": "token", "t": 4.767, "text": " of"}
+{"kind": "token", "t": 4.793, "text": " failed"}
+{"kind": "token", "t": 4.82, "text": " deliveries"}
+{"kind": "token", "t": 4.846, "text": ","}
+{"kind": "token", "t": 4.872, "text": " and"}
+{"kind": "token", "t": 4.898, "text": " the"}
+{"kind": "token", "t": 4.923, "text": " hub"}
+{"kind": "token", "t": 4.948, "text": " is"}
+{"kind": "token", "t": 4.972, "text": " "}
+{"kind": "token", "t": 4.997, "text": "7"}
+{"kind": "token", "t": 5.021, "text": " sh"}
+{"kind": "token", "t": 5.045, "text": "ippers"}
+{"kind": "token", "t": 5.07, "text": " short"}
+{"kind": "token", "t": 5.095, "text": " for"}
+{"kind": "token", "t": 5.119, "text": " tomorrow"}
+{"kind": "token", "t": 5.145, "text": "."}
+{"kind": "token", "t": 5.17, "text": " \n\n"}
+{"kind": "token", "t": 5.195, "text": "-"}
+{"kind": "token", "t": 5.219, "text": " The"}
+{"kind": "token", "t": 5.244, "text": " hub"}
+{"kind": "token", "t": 5.268, "text": " is"}
+{"kind": "token", "t": 5.293, "text": " "}
+{"kind": "token", "t": 5.317, "text": "7"}
+{"kind": "token", "t": 5.341, "text": " sh"}
+{"kind": "token", "t": 5.366, "text": "ippers"}
+{"kind": "token", "t": 5.391, "text": " short"}
+{"kind": "token", "t": 5.416, "text": " for"}
+{"kind": "token", "t": 5.44, "text": " tomorrow"}
+{"kind": "token", "t": 5.465, "text": ","}
+{"kind": "token", "t": 5.49, "text": " which"}
+{"kind": "token", "t": 5.514, "text": " may"}
+{"kind": "token", "t": 5.54, "text": " be"}
+{"kind": "token", "t": 5.564, "text": " causing"}
+{"kind": "token", "t": 5.589, "text": " routes"}
+{"kind": "token", "t": 5.614, "text": " to"}
+{"kind": "token", "t": 5.639, "text": " be"}
+{"kind": "token", "t": 5.664, "text": " overloaded"}
+{"kind": "token", "t": 5.689, "text": ".\n"}
+{"kind": "token", "t": 5.715, "text": "-"}
+{"kind": "token", "t": 5.74, "text": " The"}
+{"kind": "token", "t": 5.765, "text": " \""}
+{"kind": "token", "t": 5.79, "text": "ship"}
+{"kind": "token", "t": 5.816, "text": "per"}
+{"kind": "token", "t": 5.841, "text": " ran"}
+{"kind": "token", "t": 5.866, "text": " out"}
+{"kind": "token", "t": 5.891, "text": " of"}
+{"kind": "token", "t": 5.916, "text": " time"}
+{"kind": "token", "t": 5.941, "text": "\""}
+{"kind": "token", "t": 5.967, "text": " reason"}
+{"kind": "token", "t": 5.991, "text": " for"}
+{"kind": "token", "t": 6.016, "text": " failed"}
+{"kind": "token", "t": 6.041, "text": " deliveries"}
+{"kind": "token", "t": 6.066, "text": " increased"}
+{"kind": "token", "t": 6.09, "text": " significantly"}
+{"kind": "token", "t": 6.115, "text": ","}
+{"kind": "token", "t": 6.141, "text": " pointing"}
+{"kind": "token", "t": 6.166, "text": " to"}
+{"kind": "token", "t": 6.19, "text": " staffing"}
+{"kind": "token", "t": 6.215, "text": " issues"}
+{"kind": "token", "t": 6.24, "text": ".\n"}
+{"kind": "token", "t": 6.265, "text": "-"}
+{"kind": "token", "t": 6.29, "text": " The"}
+{"kind": "token", "t": 6.315, "text": " failed"}
+{"kind": "token", "t": 6.34, "text": "-del"}
+{"kind": "token", "t": 6.364, "text": "ivery"}
+{"kind": "token", "t": 6.388, "text": " rate"}
+{"kind": "token", "t": 6.413, "text": " is"}
+{"kind": "token", "t": 6.438, "text": " "}
+{"kind": "token", "t": 6.462, "text": "8"}
+{"kind": "token", "t": 6.487, "text": "."}
+{"kind": "token", "t": 6.511, "text": "9"}
+{"kind": "token", "t": 6.536, "text": " points"}
+{"kind": "token", "t": 6.561, "text": " above"}
+{"kind": "token", "t": 6.585, "text": " the"}
+{"kind": "token", "t": 6.611, "text": " target"}
+{"kind": "token", "t": 6.636, "text": " of"}
+{"kind": "token", "t": 6.662, "text": " "}
+{"kind": "token", "t": 6.687, "text": "1"}
+{"kind": "token", "t": 6.712, "text": "0"}
+{"kind": "token", "t": 6.737, "text": "."}
+{"kind": "token", "t": 6.762, "text": "0"}
+{"kind": "token", "t": 6.786, "text": "%"}
+{"kind": "token", "t": 6.812, "text": ".\n"}
+{"kind": "token", "t": 6.837, "text": "-"}
+{"kind": "token", "t": 6.862, "text": " "}
+{"kind": "token", "t": 6.887, "text": "5"}
+{"kind": "token", "t": 6.912, "text": "7"}
+{"kind": "token", "t": 6.937, "text": "."}
+{"kind": "token", "t": 6.965, "text": "1"}
+{"kind": "token", "t": 6.992, "text": "%"}
+{"kind": "token", "t": 7.019, "text": " of"}
+{"kind": "token", "t": 7.045, "text": " Thu"}
+{"kind": "token", "t": 7.07, "text": " Duc"}
+{"kind": "token", "t": 7.095, "text": "'s"}
+{"kind": "token", "t": 7.121, "text": " new"}
+{"kind": "token", "t": 7.146, "text": " sh"}
+{"kind": "token", "t": 7.171, "text": "ippers"}
+{"kind": "token", "t": 7.197, "text": " left"}
+{"kind": "token", "t": 7.222, "text": " within"}
+{"kind": "token", "t": 7.247, "text": " "}
+{"kind": "token", "t": 7.273, "text": "3"}
+{"kind": "token", "t": 7.298, "text": "0"}
+{"kind": "token", "t": 7.323, "text": " days"}
+{"kind": "token", "t": 7.348, "text": ","}
+{"kind": "token", "t": 7.374, "text": " which"}
+{"kind": "token", "t": 7.399, "text": " is"}
+{"kind": "token", "t": 7.424, "text": " much"}
+{"kind": "token", "t": 7.449, "text": " higher"}
+{"kind": "token", "t": 7.474, "text": " than"}
+{"kind": "token", "t": 7.5, "text": " the"}
+{"kind": "token", "t": 7.526, "text": " company"}
+{"kind": "token", "t": 7.551, "text": " average"}
+{"kind": "token", "t": 7.575, "text": " of"}
+{"kind": "token", "t": 7.6, "text": " "}
+{"kind": "token", "t": 7.625, "text": "2"}
+{"kind": "token", "t": 7.65, "text": "6"}
+{"kind": "token", "t": 7.675, "text": "."}
+{"kind": "token", "t": 7.699, "text": "9"}
+{"kind": "token", "t": 7.724, "text": "%."}
+{"kind": "step_end", "t": 7.749, "step": {"type": "model", "seconds": 7.19, "prompt_tokens": 2085, "cached_tokens": 1035, "output_tokens": 183, "load_ms": 1, "read_ms": 2586, "write_ms": 4561, "tool_calls": null, "content": "Last week, Thu Duc's failed-delivery rate rose to 18.9%, up 3.5 points from 15.4% the week before. The likely cause is that \"shipper ran out of time\" increased from 31.1% to 44.7% of failed deliveries, and the hub is 7 shippers short for tomorrow. \n\n- The hub is 7 shippers short for tomorrow, which may be causing routes to be overloaded.\n- The \"shipper ran out of time\" reason for failed deliveries increased significantly, pointing to staffing issues.\n- The failed-delivery rate is 8.9 points above the target of 10.0%.\n- 57.1% of Thu Duc's new shippers left within 30 days, which is much higher than the company average of 26.9%."}}
+{"kind": "check", "t": 7.749, "check": {"ok": true, "checked": 12, "ungrounded": []}, "draft": "Last week, Thu Duc's failed-delivery rate rose to 18.9%, up 3.5 points from 15.4% the week before. The likely cause is that \"shipper ran out of time\" increased from 31.1% to 44.7% of failed deliveries, and the hub is 7 shippers short for tomorrow. \n\n- The hub is 7 shippers short for tomorrow, which may be causing routes to be overloaded.\n- The \"shipper ran out of time\" reason for failed deliveries increased significantly, pointing to staffing issues.\n- The failed-delivery rate is 8.9 points above the target of 10.0%.\n- 57.1% of Thu Duc's new shippers left within 30 days, which is much higher than the company average of 26.9%."}
+{"kind": "done", "t": 7.751, "result": {"trace_id": "c70b9e427cf7", "time": "2026-12-22T19:40:10", "model": "qwen3:8b", "prompt_version": "70e1e202", "temperature": 0.0, "playbooks": true, "data_today": "2026-12-21", "question": "Why did Thu Duc's failed-delivery rate go up last week?", "history_turns": 0, "answer": "Last week, Thu Duc's failed-delivery rate rose to 18.9%, up 3.5 points from 15.4% the week before. The likely cause is that \"shipper ran out of time\" increased from 31.1% to 44.7% of failed deliveries, and the hub is 7 shippers short for tomorrow. \n\n- The hub is 7 shippers short for tomorrow, which may be causing routes to be overloaded.\n- The \"shipper ran out of time\" reason for failed deliveries increased significantly, pointing to staffing issues.\n- The failed-delivery rate is 8.9 points above the target of 10.0%.\n- 57.1% of Thu Duc's new shippers left within 30 days, which is much higher than the company average of 26.9%.", "blocked": false, "draft": null, "tool_calls": [{"tool": "run_playbook", "args": {"name": "diagnose_hub", "hub": "Thu Duc"}, "result": {"playbook": "diagnose_hub", "steps": ["Failed deliveries last week, with the reasons", "The week before, to see what changed", "Whether the hub is short of shippers tomorrow", "Whether the hub's new shippers leave in their first month"], "hub": "Thu Duc", "headline": "18.9% of deliveries failed last week, up 3.5 points from 15.4% the week before. The target is 10.0%.", "priority": 13, "findings": [{"rule": "understaffed_routes", "severity": "act today", "finding": "Likely cause: 'shipper ran out of time' went from 31.1% to 44.7% of failed deliveries, and the hub is 7 shippers short for tomorrow too. That points to too few shippers for the parcels, not to customer problems.", "next_step": "Fix staffing first (the shortfall below); calling customers will not bring this rate down.", "source": "handbook: reason_codes and escalation; the 5-point rise is an assumption to confirm with a hub manager"}, {"rule": "short_tomorrow", "severity": "act today", "finding": "7 shippers short for tomorrow (16.5 confirmed, 23 required).", "next_step": "Request part-time shippers from the city pool by 15:00 today. If the pool cannot cover it, agree with the area manager which routes move to the next day, before 18:00.", "source": "handbook: escalation"}, {"rule": "above_target", "severity": "this week", "finding": "18.9% of delivery attempts failed last week, 8.9 points above the 10.0% target.", "next_step": "Look at which reason grew before acting: the fix for overloaded routes is not the fix for unreachable customers.", "source": "handbook: failed_deliveries"}, {"rule": "routes_overloaded", "severity": "this week", "finding": "'Shipper ran out of time' went from 31.1% to 44.7% of failed deliveries: routes look overloaded.", "next_step": "Check the hub's staffing before anything else: too few shippers for the parcels shows up as this reason.", "source": "handbook: reason_codes; the 5-point rise is an assumption to confirm with a hub manager"}, {"rule": "new_shippers_leaving", "severity": "this week", "finding": "57.1% of the hub's recent new shippers left within 30 days, against 26.9% across all hubs.", "next_step": "Check that the day-7 and day-21 check-ins happen, and ask leavers why: the data has no exit reasons.", "source": "handbook: onboarding; the 10-point gap is an assumption to confirm with a hub manager"}, {"rule": "rising", "severity": "watch", "finding": "The rate rose 3.5 points on the week before (15.4%).", "next_step": "Compare the reasons week on week to see what changed.", "source": "assumption to confirm: the 2-point threshold"}], "facts": {"rate": 18.9, "rate_prev": 15.4, "rate_change": 3.5, "target": 10.0, "no_reason_pct": 2.6, "time_share": 44.7, "time_share_prev": 31.1, "required": 23, "confirmed": 16.5, "short_by": 7, "below_target_by": 10, "target_with_buffer": 26, "forecast_missing": 0, "attrition_rate": 57.1, "attrition_company": 26.9, "above_target_by": 8.9, "time_share_change": 13.6, "attrition_vs_company": 30.2}, "not_checked_missing_data": [], "note": "The first sentence of the answer gives the rate last week, the rate the week before and the change, as in the headline. Findings are listed most urgent first: report every 'act today' finding with its next step, even when the question is about something else. They come from the expert rules in knowledge/rules.json, applied by code. Next steps are recommendations for the hub manager to approve: the agent does not act on them."}, "trace": {"source": "knowledge/playbooks.json, knowledge/rules.json", "rows": 9472, "rules": ["C1", "C2", "D1", "H1", "I1", "M1", "M2", "M3", "N1", "N2", "R1", "R2", "R3", "S1", "S2", "T1", "U1"], "sql": ["SELECT hub_id, COUNT(*) AS attempts, SUM(status = 'FAILED') AS failed\nFROM scans WHERE duplicate_of IS NULL AND status <> 'UNKNOWN' AND scan_date BETWEEN :start AND :end\n  AND (:hub IS NULL OR hub_id = :hub)\nGROUP BY hub_id", "SELECT reason_code, COUNT(*) AS n\nFROM scans WHERE duplicate_of IS NULL AND status = 'FAILED' AND scan_date BETWEEN :start AND :end\n  AND (:hub IS NULL OR hub_id = :hub)\nGROUP BY reason_code ORDER BY n DESC", "SELECT COUNT(*) FROM scans\nWHERE duplicate_of IS NOT NULL AND scan_date BETWEEN :start AND :end AND (:hub IS NULL OR hub_id = :hub)", "SELECT COUNT(*) FROM scans\nWHERE duplicate_of IS NULL AND status = 'UNKNOWN' AND scan_date BETWEEN :start AND :end AND (:hub IS NULL OR hub_id = :hub)", "SELECT subject, day, value, usual FROM alerts\nWHERE kind = 'scans' AND day BETWEEN :start AND :end AND (:hub IS NULL OR subject = :hub)", "SELECT hub_id, SUM(fte) AS confirmed, SUM(fte IS NULL) AS unconfirmed\nFROM roster WHERE roster_date = :day AND excluded_by IS NULL GROUP BY hub_id", "SELECT hub_id, parcels, usual, flagged_by FROM forecast WHERE forecast_date = :day", "SELECT excluded_by, hub_id, shipper_id, shipper_raw FROM roster\nWHERE roster_date = :day AND excluded_by IS NOT NULL ORDER BY excluded_by", "SELECT substr(start_date, 1, 7) AS cohort, COUNT(*) AS hired, SUM(end_date IS NOT NULL AND julianday(end_date) - julianday(start_date) < 30) AS left_30d\nFROM shippers WHERE start_date BETWEEN :since AND :measurable_until AND (:hub IS NULL OR home_hub = :hub)\nGROUP BY cohort ORDER BY cohort", "SELECT substr(start_date, 1, 7) AS cohort, COUNT(*) AS n FROM shippers\nWHERE start_date >= :since AND (:hub IS NULL OR home_hub = :hub) GROUP BY cohort", "SELECT home_hub, COUNT(*) AS hired, SUM(end_date IS NOT NULL AND julianday(end_date) - julianday(start_date) < 30) AS left_30d\nFROM shippers WHERE start_date BETWEEN :recent_from AND :measurable_until GROUP BY home_hub", "SELECT COUNT(*) FROM shippers WHERE start_date IS NULL AND (:hub IS NULL OR home_hub = :hub)"], "params": [{"tool": "failed_deliveries", "hub": "HUB-TD", "period": "last_week"}, {"tool": "failed_deliveries", "hub": "HUB-TD", "period": "week_before_last"}, {"tool": "staffing_gap", "date": "tomorrow", "hub": "HUB-TD"}, {"tool": "early_attrition"}]}, "seconds": 0.024}], "number_check": {"ok": true, "checked": 12, "ungrounded": []}, "rewritten": false, "model_calls": 2, "seconds": 7.7, "tokens": {"prompt": 2383, "output": 201}}, "sources": [{"text": "18.9", "at": 50, "call": 0, "path": "facts.rate"}, {"text": "3.5", "at": 60, "call": 0, "path": "facts.rate_change"}, {"text": "15.4", "at": 76, "call": 0, "path": "facts.rate_prev"}, {"text": "31.1", "at": 165, "call": 0, "path": "facts.time_share_prev"}, {"text": "44.7", "at": 174, "call": 0, "path": "facts.time_share"}, {"text": "7", "at": 217, "call": 0, "path": "facts.short_by"}, {"text": "7", "at": 263, "call": 0, "path": "facts.short_by"}, {"text": "8.9", "at": 485, "call": 0, "path": "facts.above_target_by"}, {"text": "10.0", "at": 516, "call": 0, "path": "facts.target"}, {"text": "57.1", "at": 525, "call": 0, "path": "facts.attrition_rate"}, {"text": "30", "at": 569, "call": 0, "path": "findings[4].finding"}, {"text": "26.9", "at": 627, "call": 0, "path": "facts.attrition_company"}]}

@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+@theme {
+  --color-floor: #f2f4f7;
+  --color-panel: #ffffff;
+  --color-ink: #10203a;
+  --color-soft: #55627a;
+  --color-line: #d4dbe5;
+  --color-wash: #f2f4f7;
+  /* who is acting: blue = the model decides, green = code computes */
+  --color-model: #1463d8;
+  --color-model-wash: #e6effc;
+  --color-code: #11764a;
+  --color-code-wash: #e2f3ea;
+  --color-kraft: #c8955a;
+  --color-stop: #c9242d;
+  --color-stop-wash: #fdeceb;
+  --color-tight: #a04a00;
+  --color-tight-wash: #fff2e0;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+/* a large screen: the pages grow to fill it */
+@custom-variant tall (@media (min-width: 1200px) and (min-height: 840px));
+
+/* Slides are white. The ones that carry the weight are dark: the same names, other values. */
+[data-tone="light"] {
+  --color-floor: #ffffff;
+}
+[data-tone="dark"] {
+  --color-floor: #0e1f3c;
+  --color-panel: #0e1f3c;
+  --color-ink: #ffffff;
+  --color-soft: #b6c3d8;
+  --color-line: #34476a;
+  --color-wash: #1a2e50;
+  --color-model: #86b7ff;
+  --color-code: #5fd3a0;
+  --color-stop: #ff8079;
+  --color-tight: #ffbf73;
+  color: var(--color-ink);
+}
+
+/* A slide is measured in units of one hundredth of its width, or one fiftieth of its height where that is less. Type, spacing and pictures all follow the unit, so the slide looks the same on a laptop and on a projector. */
+.stage > * {
+  --u: 10px;
+  --spacing: calc(var(--u) / 4);
+  font-size: calc(var(--u) * 1.4);
+  line-height: 1.4;
+}
+@media (min-width: 1024px) {
+  .stage {
+    container-type: size;
+  }
+  .stage > * {
+    --u: min(1cqw, 2cqh);
+  }
+}
+/* in tenths of a unit */
+@utility fs-* {
+  font-size: calc(var(--u) * --value(integer) / 10);
+}
+@utility disp {
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+@utility num {
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Motion on the slides. A part starts to move when its click comes, each kind of thing in its own way, once. Only opacity, clipping and transforms, so nothing beside it moves. `--d` is how long it waits. */
+@keyframes go-rise { from { opacity: 0; translate: 0 calc(var(--u) * 1.8); } }
+@keyframes go-fade { from { opacity: 0; } }
+@keyframes go-pop { from { opacity: 0; scale: 0.55; } 60% { opacity: 1; scale: 1.05; } }
+@keyframes go-open { from { clip-path: inset(0 50% round calc(var(--u) * 0.8)); } to { clip-path: inset(0 0 round calc(var(--u) * 0.8)); } }
+@keyframes go-lift { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+@keyframes go-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes go-grow { from { scale: 0 1; } }
+@keyframes go-shrink { from { width: 100%; } }
+@keyframes go-draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
+@keyframes go-ride { from { opacity: 0; translate: -300px 0; } 25% { opacity: 1; } }
+@keyframes go-sweep { from { rotate: -90deg; } }
+@keyframes go-spin { from { rotate: -360deg; } }
+@keyframes go-drop { from { translate: 0 -11px; } }
+@keyframes go-round { to { rotate: 360deg; } }
+.go-round { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .live :is(.go-rise, .go-fade, .go-pop, .go-open, .go-lift, .go-wipe, .go-grow, .go-shrink, .go-draw, .go-ride, .go-sweep, .go-spin, .go-drop):not(.off, .off *) {
+    animation: 0.6s cubic-bezier(0.2, 0.75, 0.2, 1) var(--d, 0ms) backwards;
+  }
+  .live .go-rise:not(.off, .off *) { animation-name: go-rise; }
+  .live .go-fade:not(.off, .off *) { animation-name: go-fade; }
+  .live .go-pop:not(.off, .off *) { animation-name: go-pop; transform-box: fill-box; transform-origin: center; }
+  .live .go-open:not(.off, .off *) { animation-name: go-open; animation-duration: 0.7s; }
+  .live .go-lift:not(.off, .off *) { animation-name: go-lift; animation-duration: 0.7s; }
+  .live .go-wipe:not(.off, .off *) { animation-name: go-wipe; animation-duration: 1.6s; animation-timing-function: cubic-bezier(0.45, 0, 0.35, 1); }
+  .live .go-grow:not(.off, .off *) { animation-name: go-grow; animation-duration: 0.9s; transform-origin: 0 50%; }
+  .live .go-shrink:not(.off, .off *) { animation-name: go-shrink; animation-duration: 0.9s; }
+  .live .go-draw:not(.off, .off *) { animation-name: go-draw; stroke-dasharray: 1.02 1; }
+  .live .go-ride:not(.off, .off *) { animation-name: go-ride; animation-duration: 1.1s; }
+  .live .go-sweep:not(.off, .off *) { animation-name: go-sweep; animation-duration: 1s; }
+  .live .go-spin:not(.off, .off *) { animation-name: go-spin; animation-duration: 1s; }
+  .live .go-drop:not(.off, .off *) { animation-name: go-drop; animation-duration: 0.35s; }
+  .live .go-round:not(.off, .off *) { display: inline; animation: go-round 7s linear infinite; }
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    background: var(--color-floor);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.018em;
+  }
+  button,
+  select,
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--color-model) 55%, transparent);
+    outline-offset: 2px;
+  }
+}
+
+/* A value that exists but must not be read as final: an incomplete month, a hub with no forecast. */
+.hatched {
+  background-image: repeating-linear-gradient(135deg, #b4b4bb 0 3px, transparent 3px 7px);
+}

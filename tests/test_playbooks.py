@@ -42,6 +42,12 @@ class Playbooks(unittest.TestCase):
         self.assertIn("short_tomorrow", self.hubs["Binh Thanh"]["not_checked_missing_data"])
         self.assertNotIn("short_by", self.hubs["Binh Thanh"]["facts"])
 
+    def test_the_lookups_shown_are_the_lookups_made(self):
+        self.assertEqual(playbooks.lookups("monday_review"), self.trace["params"])
+        _, one = tools.run_tool("run_playbook", {"name": "diagnose_hub", "hub": "Thu Duc"}, self.db)
+        self.assertEqual(playbooks.lookups("diagnose_hub", "Thu Duc"), one["params"])
+        self.assertEqual(playbooks.lookups("diagnose_hub", "nowhere"), [])
+
     def test_review_ranks_the_worst_hub_first(self):
         self.assertEqual([h["hub"] for h in self.review["hubs"]][::3], ["Thu Duc", "District 7"])
         self.assertEqual(self.review["hubs"][0]["findings"][0]["severity"], "act today")
