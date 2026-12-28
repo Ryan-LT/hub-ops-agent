@@ -1,7 +1,7 @@
 import type { Two } from "./copy";
 
 /** The first tab, told from the start: what the company does, what goes wrong, why, a hub to judge, what is needed, and whether the room knows this problem. The numbers are the demo data's; run.test.mts checks them. */
-export const PARTS: { id: "company" | "cost" | "cycle" | "call" | "need" | "you"; tab: Two; title: Two; intro: Two; note?: Two }[] = [
+export const PARTS: { id: "company" | "cost" | "cycle" | "call" | "need" | "you"; tab: Two; title?: Two; intro: Two; note?: Two }[] = [
   {
     id: "company", tab: ["The company", "Công ty"],
     title: ["This company brings online orders to people’s homes.", "Công ty này giao hàng mua online đến tận nhà."],
@@ -9,7 +9,6 @@ export const PARTS: { id: "company" | "cost" | "cycle" | "call" | "need" | "you"
   },
   {
     id: "cost", tab: ["The problem", "Vấn đề"],
-    title: ["1 in 8 deliveries fails.", "Cứ 8 lần giao thì 1 lần thất bại."],
     intro: ["The shipper goes out with the parcel, but it does not reach the customer.", "Shipper chở hàng đi, nhưng hàng không đến được tay khách."],
   },
   {

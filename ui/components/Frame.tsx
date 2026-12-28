@@ -49,9 +49,9 @@ export function Roll({ n = 0, wait = 0, time = 900, even, children: text }: { n?
     </span>
   );
 }
-/** A slide of the story: a headline, the content, and under them the way through the deck, always in the same place. */
+/** A slide of the story: a headline (or none, when the content has its own), the content, and under them the way through the deck, always in the same place. */
 export default function Frame({ label, parts, place: { at, step, steps, last, notes, onNext, onPick }, lang, next, main, children }: {
-  label: Two; parts: { tab: Two; title: Two; note?: Two }[]; place: Place; lang: Lang; next: Two; main?: boolean; children: ReactNode;
+  label: Two; parts: { tab: Two; title?: Two; note?: Two }[]; place: Place; lang: Lang; next: Two; main?: boolean; children: ReactNode;
 }) {
   const { title, note } = parts[at];
   return (
@@ -59,8 +59,8 @@ export default function Frame({ label, parts, place: { at, step, steps, last, no
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="stage min-h-0 flex-1">
           <motion.div key={at} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }} className={`flex h-full flex-col px-5 lg:px-18 ${notes ? "" : "live"}`}>
-            <h2 className="disp go-rise shrink-0 pt-8 pb-6 fs-30 lg:fs-32">{pick(lang, title)}</h2>
-            <div className="flex min-h-0 grow flex-col">{children}</div>
+            {title && <h2 className="disp go-rise shrink-0 pt-8 pb-6 fs-30 lg:fs-32">{pick(lang, title)}</h2>}
+            <div className={`flex min-h-0 grow flex-col ${title ? "" : "pt-10"}`}>{children}</div>
             <p className={`min-h-[1.5em] shrink-0 pt-4 pb-2 fs-11 text-soft ${last || notes ? "" : "invisible"}`}>{note && pick(lang, note)}</p>
           </motion.div>
         </div>

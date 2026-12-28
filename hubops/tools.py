@@ -108,7 +108,7 @@ def failed_deliveries(db: sqlite3.Connection, period: str = "last_week", hub: Op
         return rows, attempts, failed
 
     params = {"start": start.isoformat(), "end": end.isoformat(), "hub": hid}
-    trace = {"sql": [FD_BY_HUB, FD_REASONS, FD_DUPLICATES, FD_UNKNOWN, FD_ODD_DAYS], "params": params,
+    trace = {"sql": [FD_BY_HUB, FD_REASONS, FD_DUPLICATES, FD_UNKNOWN, FD_ODD_DAYS], "params": params, 
              "rules": ["T1", "S1", "S2", "D1", "R1", "R2", "R3"]}
     rows, attempts, failed = totals(start, end)
     first, last = db.execute(DATA_RANGE).fetchone()

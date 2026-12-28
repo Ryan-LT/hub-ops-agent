@@ -56,10 +56,10 @@ function Cost({ lang }: Props) {
             );
           })}
         </svg>
-        <div>
-          <p className="num -ml-1.5 fs-140 text-stop"><Roll wait={FAILS} time={FAILED * 75} even>{String(FAILED)}</Roll></p>
-          <p className="disp mt-3 max-w-[10ch] fs-22">{pick(lang, ["of 100 deliveries fail", "trên 100 lần giao thất bại"])}</p>
-        </div>
+        <h2>
+          <span className="num -ml-1.5 block fs-140 text-stop"><Roll wait={FAILS} time={FAILED * 75} even>{String(FAILED)}</Roll></span>{" "}
+          <span className="disp mt-3 block max-w-[10ch] fs-22">{pick(lang, ["of 100 deliveries fail", "trên 100 lần giao thất bại"])}</span>
+        </h2>
       </div>
       <div className={`flex min-w-0 flex-col ${show(1, false)}`}>
         <h3 className="disp go-rise fs-20">{pick(lang, ["Each one costs", "Mỗi lần như vậy tốn thêm"])}</h3>
@@ -112,7 +112,7 @@ function Call({ lang, guess, onGuess }: Props) {
   const half = Math.ceil(SHEET.length / 2);
   const sum = [
     ["", say("Parcels tomorrow", "Số kiện ngày mai"), THU_DUC.parcels], ["÷", say("Parcels one shipper delivers", "Số kiện mỗi shipper giao"), THU_DUC.each],
-    ["=", say("Shippers needed, rounded up", "Số shipper cần có, làm tròn lên"), THU_DUC.needed], ["−", say("Lines in the sheet", "Số dòng trong lịch"), SHEET.length],
+    ["=", say("Shippers needed, rounded up", "Số shipper cần có, làm tròn lên"), THU_DUC.needed],
   ] as const;
   return (
     <div className="grid grow items-stretch gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
@@ -137,7 +137,7 @@ function Call({ lang, guess, onGuess }: Props) {
           {sum.map(([sign, k, v], i) => <div key={k} style={after(i * 260)} className={`go-rise flex items-center gap-3 ${sign === "=" ? "border-t-2 border-ink" : ""}`}><dt className="flex grow items-center gap-4 fs-16"><Sign>{sign}</Sign>{k}</dt><dd className="num text-right fs-34"><Roll n={1} wait={i * 260} time={600}>{String(v)}</Roll></dd></div>)}
         </dl>
         <div className={`border-t-2 border-ink pt-4 ${show(2)}`}>
-          <h3 className="disp go-rise flex items-center gap-4 fs-17"><Sign>=</Sign>{say("You are the manager. What do you say?", "Nếu là quản lý, bạn trả lời sao?")}</h3>
+          <h3 className="disp go-rise fs-17">{say("You are the manager. What do you say?", "Nếu là quản lý, bạn trả lời sao?")}</h3>
           <div role="group" aria-label={say("Your answer", "Câu trả lời của bạn")} className="mt-4 grid gap-2">
             {GUESSES.map((g, i) => (
               <button key={g[0]} type="button" aria-pressed={guess === i} onClick={() => onGuess(i)} style={after(150 + i * 110)} className={`go-rise transition-colors duration-200 rounded-[calc(var(--u)*.5)] border-2 px-5 py-2 text-left fs-15 font-semibold ${guess === i ? "border-ink bg-ink text-panel" : "border-line hover:border-ink"}`}>{pick(lang, g)}</button>
