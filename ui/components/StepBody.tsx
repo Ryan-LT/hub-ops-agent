@@ -21,14 +21,14 @@ const Shown = ({ caption, color = "text-soft", children }: { caption?: ReactNode
   </figure>
 );
 
-/** The visible outcome of one step. Shared by the live page, the replay, which has little room and is `brief`, and the How it works page, which is `bare`: it has its own captions. */
-export default function StepBody({ beat, run, lang, bare, brief }: { beat: Beat; run: Run; lang: Lang; bare?: boolean; brief?: boolean }) {
+/** The visible outcome of one step. Shared by the card under the scene, which is `slim`: the presenter does the explaining, the replay, which has little room and is `brief`, and the How it works page, which is `bare`: it has its own captions. */
+export default function StepBody({ beat, run, lang, bare, brief, slim }: { beat: Beat; run: Run; lang: Lang; bare?: boolean; brief?: boolean; slim?: boolean }) {
   const t = ui(lang);
   switch (beat.kind) {
     case "question":
       return (
         <>
-          <p className="mb-4 text-xl leading-snug font-medium text-balance">“{run.question}”</p>
+          <p className={`text-xl leading-snug font-medium text-balance ${slim ? "mb-2" : "mb-4"}`}>“{run.question}”</p>
           <Shown caption={t("sentAlong")}>
             <ol className="list-inside list-decimal gap-10 space-y-0.5 text-sm marker:text-soft @2xl:columns-2">{FIVE_RULES.map((r) => <li key={r[0]}>{pick(lang, r)}</li>)}</ol>
           </Shown>
@@ -39,11 +39,11 @@ export default function StepBody({ beat, run, lang, bare, brief }: { beat: Beat;
       const books = beat.kind === "find";
       return ( // a list and not chips: chips here were taken for buttons
         <Shown caption={!bare && t(books ? "library" : "sections")}>
-          <ul className="max-w-2xl gap-x-12 text-sm @4xl:grid @4xl:max-w-5xl @4xl:grid-cols-2">
+          <ul className={`gap-x-12 text-sm ${slim ? "@2xl:grid @2xl:grid-cols-2" : "max-w-2xl @4xl:grid @4xl:max-w-5xl @4xl:grid-cols-2"}`}>
             {LIBRARY[books ? 0 : 1].items.map((n) => {
               const chosen = beat.pick?.name === n;
               return (
-                <li key={n} className={`grid grid-cols-[1fr_auto] items-center gap-x-6 border-line not-first:border-t @4xl:nth-2:border-t-0 ${books ? "py-2.5" : "py-1 tall:py-1.5"}`}>
+                <li key={n} className={`grid grid-cols-[1fr_auto] items-center gap-x-6 border-line not-first:border-t ${slim ? "@2xl:nth-2:border-t-0" : "@4xl:nth-2:border-t-0"} ${slim ? "py-1" : books ? "py-2.5" : "py-1 tall:py-1.5"}`}>
                   <div>
                     <p className={`first-letter:uppercase ${chosen ? "font-semibold" : ""}`}>{word(n, lang)}{chosen && beat.pick?.hub && `: ${word(beat.pick.hub, lang)}`}</p>
                     {books && <p className="text-[13px] text-soft">{pick(lang, PLAYBOOK_FOR[n])}</p>}
@@ -61,7 +61,7 @@ export default function StepBody({ beat, run, lang, bare, brief }: { beat: Beat;
       const calls = beat.step?.tool_calls;
       if (calls?.length) return (
         <Shown caption={!bare && t("request")}>
-          <ul className="max-w-2xl space-y-3">
+          <ul className={slim ? "grid gap-x-12 gap-y-1.5 @2xl:grid-cols-2" : "max-w-2xl space-y-3"}>
             {calls.map((c, i) => (
               <motion.li key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                 <p className="text-lg font-semibold">{toolName(c.name, lang)}{argWords(c.arguments, lang) && `: ${argWords(c.arguments, lang)}`}</p>
@@ -80,12 +80,12 @@ export default function StepBody({ beat, run, lang, bare, brief }: { beat: Beat;
       );
     }
     case "tool":
-      return beat.step && !beat.running ? <ToolResult step={beat.step} lang={lang} /> : <Dots code />;
+      return beat.step && !beat.running ? <ToolResult step={beat.step} lang={lang} slim={slim} /> : <Dots code />;
     case "playbook":
       return (
         <div className="space-y-4">
-          {(beat.running || !!beat.args?.hub) && <Plan visits={beat.visits ?? []} lang={lang} done={!beat.running} />}
-          {beat.step && !beat.running && <ToolResult step={beat.step} lang={lang} brief={brief} />}
+          {(beat.running || (!!beat.args?.hub && !slim)) && <Plan visits={beat.visits ?? []} lang={lang} done={!beat.running} />}
+          {beat.step && !beat.running && <ToolResult step={beat.step} lang={lang} brief={brief} slim={slim} />}
         </div>
       );
     case "check":
@@ -96,7 +96,7 @@ export default function StepBody({ beat, run, lang, bare, brief }: { beat: Beat;
       );
     case "answer": { // the evidence behind it
       const seen = run.beats.findLast((b) => b.step?.tool && !("error" in b.step.result!))?.step;
-      return seen ? <Shown caption={t(beat.blocked ? "lookedUp" : "basedOn")}><ToolResult step={seen} lang={lang} brief={brief} /></Shown> : <p className="text-soft">{t("noEvidence")}</p>;
+      return seen ? <Shown caption={!slim && t(beat.blocked ? "lookedUp" : "basedOn")}><ToolResult step={seen} lang={lang} brief={brief} slim={slim} /></Shown> : <p className="text-soft">{t("noEvidence")}</p>;
     }
     case "nudge":
       return (

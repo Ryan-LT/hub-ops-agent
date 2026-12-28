@@ -1,15 +1,14 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
-import { beatWho, describe, type Lang, message, pick, ui } from "@/lib/copy";
+import { useEffect, useRef, useState } from "react";
+import { describe, type Lang, message, pick, ui } from "@/lib/copy";
 import { GUESSES, NEEDS } from "@/lib/problem";
 import { toRequest } from "@/lib/request";
-import { isBad, type Run } from "@/lib/run";
+import type { Run } from "@/lib/run";
 import { GUIDE, needOf, type Sample, SAMPLES, sampleOf } from "@/lib/samples";
 import type { Turn } from "@/lib/useAgent";
 import Answer from "./Answer";
-import { WHO } from "./App";
 
 interface Props {
   turns: Turn[];
@@ -21,7 +20,6 @@ interface Props {
   guess: number | null; // what the room said in tab 1
   drafting: number | null; // the turn whose request is open
   onDraft: (id: number) => void;
-  onNext: (sample?: Sample) => void; // no sample: the demo is over
   onAsk: (q: string, sample?: Sample) => void;
   onStop: () => void;
   onReset: () => void;
@@ -30,112 +28,153 @@ interface Props {
   onNumber: (id: number, call: number) => void;
 }
 
-export default function Chat({ turns, lang, live, offline, shown, met, guess, drafting, onDraft, onNext, onAsk, onStop, onReset, onShow, onReplay, onNumber }: Props) {
+export default function Chat({ turns, lang, live, offline, shown, met, guess, drafting, onDraft, onAsk, onStop, onReset, onShow, onReplay, onNumber }: Props) {
   const t = ui(lang);
   const [text, setText] = useState("");
-  const [open, setOpen] = useState(false); // the sample questions, once a chat has started
+  const [open, setOpen] = useState<"needs" | "samples" | null>(null); // what a small button has opened
   const end = useRef<HTMLDivElement>(null);
-  const dock = useRef<HTMLDivElement>(null);
   const latest = turns[turns.length - 1];
-  useEffect(() => { if (turns.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, latest?.live, latest?.run.result]);
-  useEffect(() => { // Escape or a click elsewhere closes the samples
+  useEffect(() => { // an answer longer than the chat is read from its question on
+    if (!end.current || !turns.length) return;
+    const box = end.current.parentElement!, turn = box.querySelector("ol > :last-child")!;
+    const long = turn.clientHeight > box.clientHeight;
+    const top = long ? box.scrollTop + turn.getBoundingClientRect().top - box.getBoundingClientRect().top - 16 : box.scrollHeight;
+    if (box.scrollHeight > box.clientHeight) box.scrollTo({ top, behavior: "smooth" }); // only the chat: scrollIntoView moves the page around it too
+    else end.current.scrollIntoView({ behavior: "smooth", block: "nearest" }); // on a phone the page scrolls, not the chat
+  }, [turns.length, latest?.live, !latest?.run.beats.length, latest?.run.result]); // the first step brings the line that says what it is doing
+  useEffect(() => { // Escape or a click elsewhere closes it
     if (!open) return;
-    const close = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !dock.current?.contains(e.target as Node)) setOpen(false); };
+    const close = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as Element).closest("[data-opens]")) setOpen(null); };
     addEventListener("keydown", close);
     addEventListener("pointerdown", close);
     return () => { removeEventListener("keydown", close); removeEventListener("pointerdown", close); };
   }, [open]);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (live || !text.trim()) return;
-    setOpen(false);
+  const [sending, setSending] = useState(false); // a ready-made question is in the box, about to go
+  const busy = live || sending;
+  const submit = () => {
+    if (busy || !text.trim()) return;
+    setOpen(null);
     onAsk(text);
     setText("");
   };
+  /** Writes the question in the box first, then sends it: whoever watches sees where the message comes from. */
+  const send = (s: Sample) => {
+    setOpen(null);
+    setText(s.q[lang]);
+    setSending(true);
+    setTimeout(() => { setSending(false); setText(""); onAsk(s.q[lang], s); }, 700);
+  };
   const on = needOf(turns.find((x) => x.id === shown)?.run.question);
-  const next = GUIDE.find((_, i) => !met.includes(i) && !(live && i === on));
-  const samples = <Samples lang={lang} disabled={live} onPick={(s) => { setOpen(false); onAsk(s.q[lang], s); }} />;
+  const left = GUIDE.filter((_, i) => !met.includes(i)); // the questions of the demo not asked yet: all of them to start with, then one at a time
+  const ready = left.length ? left.slice(0, turns.length ? 1 : 3).map(sampleOf) : turns.length ? [] : SAMPLES[0].samples;
+  const small = "grid size-9 shrink-0 place-items-center rounded-full text-soft hover:bg-ink/5 hover:text-ink aria-expanded:bg-ink/[0.07] aria-expanded:text-ink";
+  const pop = { initial: { opacity: 0, scale: 0.97 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: 0.97 }, transition: { duration: 0.15 } };
 
   return (
     <aside className="flex min-h-0 flex-col border-r border-line bg-panel">
-      <Needs lang={lang} on={on} met={met} />
-      <div className="relative min-h-0 flex-1 overflow-y-auto px-5 py-5">
-        <AnimatePresence initial={false} mode="popLayout">
-          {!turns.length && <motion.div key="samples" initial={{ opacity: 0 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ duration: 0.2 }}>{samples}</motion.div>}
-        </AnimatePresence>
-        <ol aria-live="polite" className="space-y-7">
+      <header className="relative z-30 flex h-16 shrink-0 items-center gap-3 border-b border-line pr-2 pl-4" data-opens>
+        <span className="relative"><Face /><span aria-hidden className={`absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-panel ${offline ? "bg-tight" : "bg-code"}`} /></span>
+        <div className="min-w-0 grow leading-tight"><h2 className="truncate text-[15px] font-semibold">{t("chat")}</h2><p className="mt-0.5 truncate text-xs text-soft">{t(offline ? "replayed" : "local")}</p></div>
+        <button type="button" onClick={() => setOpen(open === "needs" ? null : "needs")} aria-expanded={open === "needs"} className="shrink-0 rounded-full px-2.5 py-1 text-[13px] font-medium text-soft tabular-nums hover:bg-ink/5 hover:text-ink aria-expanded:bg-ink/[0.07] aria-expanded:text-ink">
+          {t("needs")} <motion.span key={met.length} initial={{ scale: 1.5 }} animate={{ scale: 1 }} className={`inline-block ${met.length ? "font-semibold text-code" : ""}`}>{met.length}/{NEEDS.length}</motion.span>
+        </button>
+        <button type="button" onClick={() => { setOpen(null); onReset(); }} disabled={!turns.length} aria-label={t("newChat")} title={t("newChat")} className={`${small} disabled:pointer-events-none disabled:opacity-35`}><Icon d="M12 5H6.500A2.500 2.500 0 0 0 4 7.500v10A2.500 2.500 0 0 0 6.500 20h10a2.500 2.500 0 0 0 2.500-2.500V12M18.500 3.500a1.700 1.700 0 0 1 2.400 2.400L12 14.500l-3.200.8.800-3.200z" /></button>
+        <AnimatePresence>{open === "needs" && <motion.div {...pop} className="absolute inset-x-3 top-[calc(100%+0.375rem)] origin-top-right rounded-2xl border border-line bg-panel p-3 shadow-[0_8px_40px_rgb(16_32_58/0.2)]"><Needs lang={lang} on={on} met={met} /></motion.div>}</AnimatePresence>
+      </header>
+      <div className="relative min-h-0 flex-1 overflow-y-auto bg-[#f3f6fa] px-4 py-4 max-lg:min-h-96">
+        <p className="mb-4 text-center text-xs text-soft">{t("today")}</p>
+        {!turns.length && <div className="flex items-start gap-2"><Face /><p className={HEARD}>{t("hello")}</p></div>}
+        <ol aria-live="polite" className="space-y-6">
           {turns.map((turn) => {
             const { run } = turn;
             const beat = run.beats[run.beats.length - 1];
             return (
-              <li key={turn.id} className="space-y-3.5">
-                <motion.p initial={{ opacity: 0, y: 14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 320, damping: 30, delay: 0.1 }} className="ml-auto w-fit max-w-[88%] rounded-[1.15rem] bg-[#e9e9eb] px-4 py-2">{run.question}</motion.p>
+              <li key={turn.id} className="scroll-mt-3 space-y-3">
+                {turn.topic && turn.id > 0 && <p className="flex items-center gap-3 pb-2 text-xs text-soft before:h-px before:grow before:bg-line after:h-px after:grow after:bg-line">{t("topic")}</p>}
+                <motion.p initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.2, 0.75, 0.2, 1] }} className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-md bg-ink px-4 py-2.5 text-white">{run.question}</motion.p>
                 {run.result ? (
-                  <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-                    <Answer run={run} lang={lang} onNumber={(call) => onNumber(turn.id, call)} />
-                    <Ask run={run} lang={lang} guess={guess} open={drafting === turn.id} onDraft={() => onDraft(turn.id)} />
-                    <Actions turn={turn} lang={lang} shown={shown === turn.id} onShow={() => onShow(turn.id)} onReplay={() => onReplay(turn)} />
+                  <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex items-start gap-2">
+                    <Face />
+                    <div className="min-w-0 grow">
+                      <div className={run.result.blocked ? `${HEARD} !border-stop/25 !bg-stop-wash` : HEARD}>
+                        <Answer run={run} lang={lang} onNumber={(call) => onNumber(turn.id, call)} />
+                        <Ask run={run} lang={lang} guess={guess} open={drafting === turn.id} onDraft={() => onDraft(turn.id)} />
+                      </div>
+                      <Actions turn={turn} lang={lang} shown={shown === turn.id} onShow={() => onShow(turn.id)} onReplay={() => onReplay(turn)} />
+                    </div>
                   </motion.div>
                 ) : beat?.kind === "error" ? (
-                  <p className="rounded-xl bg-stop-wash px-4 py-3" role="alert">{message(beat.message!, lang)}</p>
+                  <p className="rounded-2xl bg-stop-wash px-4 py-3" role="alert">{message(beat.message!, lang)}</p>
                 ) : turn.live && beat ? (
-                  <p aria-hidden className="flex items-baseline gap-2.5 text-soft">{/* the stage already reads each step out */}
-                    <motion.span animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1.3, repeat: Infinity }} className={`size-2 shrink-0 -translate-y-px rounded-full ${isBad(beat) ? "bg-stop" : WHO[beatWho(beat)]}`} />{describe(beat, lang).title}
-                  </p>
+                  <div aria-hidden className="flex items-start gap-2">{/* what it is doing now; the stage shows the steps and reads them out */}
+                    <Face />
+                    <p className={`${HEARD} flex items-center gap-3 text-soft`}>
+                      <span className="flex gap-1">{[0, 1, 2].map((i) => <motion.span key={i} animate={{ opacity: [0.25, 1, 0.25], y: [0, -2, 0] }} transition={{ duration: 1.1, repeat: Infinity, delay: i * 0.16 }} className="size-1.5 rounded-full bg-soft" />)}</span>
+                      <motion.span key={beat.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{describe(beat, lang).title}</motion.span>
+                    </p>
+                  </div>
                 ) : !turn.live ? <p className="text-soft">{t("stopped")}</p> : null}
               </li>
             );
           })}
         </ol>
-        <div ref={end} />
+        <div ref={end} className="h-3" />
       </div>
 
-      <div ref={dock} className="relative p-4 pt-2">
-        <AnimatePresence>
-          {open && turns.length > 0 && (
-            <motion.div initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.98 }} transition={{ duration: 0.16 }}
-              className="absolute inset-x-3 bottom-full z-30 max-h-[70vh] overflow-y-auto rounded-2xl bg-panel p-4 shadow-[0_8px_40px_rgba(0,0,0,0.22)]">{samples}</motion.div>
-          )}
-        </AnimatePresence>
-        {turns.length > 0 && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-2 flex justify-between px-1 text-[13px] font-medium text-model">
-            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="rounded py-1 hover:underline">{t("samples")}</button>
-            <button type="button" onClick={() => { setOpen(false); onReset(); }} className="rounded py-1 hover:underline">{t("newChat")}</button>
-          </motion.div>
-        )}
+      {/* what the manager writes: a few questions that fit now, and the box they go into */}
+      <div data-opens className="shrink-0 border-t border-line p-3">
         {offline && <p role="status" className="mb-2 rounded-xl bg-tight-wash px-3 py-2 text-[13px] leading-snug text-tight">{t("offline")}</p>}
-        {/* always here, so the presenter finds the next move in one place; aria-disabled keeps the keyboard on it while an answer runs */}
-        <button type="button" aria-disabled={live} onClick={() => { if (live) return; setOpen(false); onNext(next && sampleOf(next.id)); }} className="mb-2 w-full rounded-lg bg-ink px-4 py-2 font-medium text-white not-aria-disabled:hover:bg-ink/85 aria-disabled:cursor-default aria-disabled:opacity-40 tall:mb-3">{next ? next.next[lang] : t("worth")}</button>
-        <form onSubmit={submit} className="flex items-center rounded-full border border-line bg-panel py-1 pr-1 pl-4 focus-within:border-model focus-within:ring-3 focus-within:ring-model/20">
-          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={t("placeholder")} aria-label={t("placeholder")} className="min-w-0 flex-1 bg-transparent py-1 outline-none placeholder:text-soft" />
-          {live ? (
-            <button type="button" onClick={onStop} aria-label={t("stop")} title={t("stop")} className="grid size-9 shrink-0 place-items-center rounded-full bg-ink"><span className="size-3 rounded-[2px] bg-white" /></button>
-          ) : (
-            <button type="submit" disabled={!text.trim()} aria-label={t("send")} title={t("send")} className="grid size-9 shrink-0 place-items-center rounded-full bg-model text-white disabled:bg-line"><Icon d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></button>
-          )}
+        {!live && ready.length > 0 && (
+          <motion.section key={turns.length} aria-labelledby="suggested" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }} className="mb-2.5">
+            <h3 id="suggested" className="px-1 pb-1 text-xs font-medium text-soft">{t("suggested")}</h3>
+            <ul>{ready.map((s) => (
+              <li key={s.id}><button type="button" disabled={busy} onClick={() => send(s)} title={s.shows[lang]} className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left leading-snug enabled:hover:bg-model-wash enabled:hover:text-model"><span className="mt-px text-model"><Icon d={SAY} /></span>{s.q[lang]}</button></li>
+            ))}</ul>
+          </motion.section>
+        )}
+        <div className="relative">
+        <AnimatePresence>{open === "samples" && <motion.div {...pop} className="absolute inset-x-0 bottom-[calc(100%+0.5rem)] z-30 max-h-[68dvh] origin-bottom-left overflow-y-auto rounded-2xl border border-line bg-panel p-4 shadow-[0_8px_40px_rgb(16_32_58/0.2)]"><Samples lang={lang} disabled={busy} onPick={send} /></motion.div>}</AnimatePresence>
+        <form onSubmit={(e) => { e.preventDefault(); submit(); }} className={`rounded-2xl border bg-panel p-2 focus-within:border-model focus-within:ring-3 focus-within:ring-model/20 ${sending ? "border-model ring-3 ring-model/20" : "border-line"}`}>
+          <textarea rows={2} value={text} readOnly={sending} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
+            maxLength={500} placeholder={t("placeholder")} aria-label={t("placeholder")} className="block w-full resize-none bg-transparent px-2 pt-1 leading-snug outline-none placeholder:text-soft" />
+          <div className="mt-1 flex items-center justify-between">
+            <button type="button" onClick={() => setOpen(open === "samples" ? null : "samples")} aria-expanded={open === "samples"} className="flex h-9 items-center gap-2 rounded-full px-2.5 text-[13px] font-medium text-soft hover:bg-ink/5 hover:text-ink aria-expanded:bg-ink/[0.07] aria-expanded:text-ink"><Icon d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01" />{t("samples")}</button>
+            {live ? (
+              <button type="button" onClick={onStop} aria-label={t("stop")} title={t("stop")} className="grid size-9 shrink-0 place-items-center rounded-full bg-ink"><span className="size-3 rounded-[2px] bg-white" /></button>
+            ) : (
+              <button type="submit" disabled={!text.trim()} aria-label={t("send")} title={t("send")} className="grid size-9 shrink-0 place-items-center rounded-full bg-model text-white disabled:bg-line"><Icon d={SEND} /></button>
+            )}
+          </div>
         </form>
-        <p className="mt-2 text-center text-xs text-soft">{t("today")}</p>
+        </div>
       </div>
     </aside>
   );
 }
 
+const SAY = "M20 11.500a7.500 7.500 0 0 1-11 6.600L4 19.500l1.400-4.500A7.500 7.500 0 1 1 20 11.500z"; // a speech bubble
+const SEND = "M12 19V5M5.5 11.500 12 5l6.500 6.500";
+const HEARD = "w-fit rounded-2xl rounded-tl-md border border-line/80 bg-panel px-4 py-3"; // what the agent says
 const Icon = ({ d }: { d: string }) => (
-  <svg aria-hidden viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+  <svg aria-hidden viewBox="0 0 24 24" className="size-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+);
+/** The agent, beside what it says. */
+const Face = () => (
+  <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-white"><svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"><path d="M12 3.500 19.500 7.500v9L12 20.500 4.500 16.500v-9zM4.500 7.500 12 11.500l7.500-4M12 11.500v9" /></svg></span>
 );
 
 /** What tab 1 said is needed, ticked off as the demo answers it. */
 function Needs({ lang, on, met }: { lang: Lang; on: number; met: number[] }) {
   const t = ui(lang);
   return (
-    <section aria-labelledby="asked" className="shrink-0 border-b border-line px-4 py-2 tall:py-4">
-      <div className="flex items-baseline justify-between px-1 pb-1 tall:pb-2"><h2 id="asked" className="text-[15px] font-semibold tall:text-[17px]">{t("asked")}</h2><span className="text-[13px] text-soft tabular-nums">{met.length}/{NEEDS.length} {t("shownOf")}</span></div>
-      <ol className="grid gap-0.5">
+    <section aria-labelledby="asked">
+      <h3 id="asked" className="px-2 pb-2 text-[15px] font-semibold">{t("asked")}</h3>
+      <ol>
         {NEEDS.map((n, i) => {
           const done = met.includes(i);
           return (
-            <li key={n.icon} aria-current={i === on ? "step" : undefined} className={`flex items-center gap-3 rounded-[10px] px-3 py-1 leading-tight tall:py-2 ${i === on ? "bg-ink text-white [-webkit-text-stroke:0.45px]" : ""}`}>
-              <span className={`grid size-6 shrink-0 place-items-center rounded-full text-[13px] ${done ? "bg-code text-white" : i === on ? "bg-white text-ink [-webkit-text-stroke:0]" : "bg-ink/10"}`}>{done ? <><Icon d="M5 12.5l4.500 4.500L19 7.500" /><span className="sr-only">{t("shownOf")}:</span></> : i + 1}</span>{pick(lang, n.short ?? n.ask).replace(/\.$/, "")}
+            <li key={n.icon} aria-current={i === on ? "step" : undefined} className={`flex items-center gap-3 rounded-lg px-2 py-2 leading-tight ${i === on ? "bg-wash font-semibold" : ""}`}>
+              <span className={`grid size-6 shrink-0 place-items-center rounded-full text-[13px] ${done ? "bg-code text-white" : "bg-ink/10"}`}>{done ? <><Icon d="M5 12.500l4.500 4.500L19 7.500" /><span className="sr-only">{t("shownOf")}:</span></> : i + 1}</span>{pick(lang, n.short ?? n.ask).replace(/\.$/, "")}
             </li>
           );
         })}
@@ -149,23 +188,23 @@ function Ask({ run, lang, guess, open, onDraft }: { run: Run; lang: Lang; guess:
   const t = ui(lang), r = toRequest(run);
   if (!r) return null;
   return (
-    <div className="mt-4 rounded-xl bg-wash px-4 py-3">
+    <div className="mt-3.5 border-t border-line pt-3.5">
       {guess !== null && <p className="mb-2.5">{t("youSaid")} <strong className="font-semibold">{pick(lang, GUESSES[guess]).toLowerCase()}</strong>. {t("filesSay")} <strong className="font-semibold text-stop">{pick(lang, [`${r.short} short`, `thiếu ${r.short}`])}</strong>.</p>}
-      <button type="button" onClick={() => !open && onDraft()} aria-disabled={open} className="w-full rounded-lg bg-model px-4 py-2 font-medium text-white not-aria-disabled:hover:bg-model/85 aria-disabled:cursor-default aria-disabled:opacity-50">{pick(lang, [`Draft the request for ${r.short} shippers`, `Soạn yêu cầu xin ${r.short} shipper`])}</button>
+      <button type="button" onClick={() => !open && onDraft()} aria-disabled={open} className="w-full rounded-full bg-model px-4 py-2.5 font-semibold text-white not-aria-disabled:hover:bg-model/85 aria-disabled:cursor-default aria-disabled:opacity-50">{pick(lang, [`Draft the request for ${r.short} shippers`, `Soạn yêu cầu xin ${r.short} shipper`])}</button>
     </div>
   );
 }
 
 function Samples({ lang, disabled, onPick }: { lang: Lang; disabled: boolean; onPick: (s: Sample) => void }) {
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {SAMPLES.map((g) => (
         <section key={g.title.en}>
-          <h2 className="mb-1.5 px-1 text-[13px] font-semibold tracking-normal text-soft">{g.title[lang]}</h2>
-          <ul className="divide-y divide-line overflow-hidden rounded-xl bg-wash">
+          <h3 className="mb-1 px-2 text-[13px] font-semibold tracking-normal text-soft">{g.title[lang]}</h3>
+          <ul>
             {g.samples.map((s) => (
               <li key={s.id}>
-                <button type="button" disabled={disabled} onClick={() => onPick(s)} title={s.shows[lang]} className="w-full px-4 py-2.5 text-left leading-snug transition-colors enabled:hover:bg-ink/5 enabled:active:bg-ink/10 disabled:cursor-default disabled:opacity-45">{s.q[lang]}</button>
+                <button type="button" disabled={disabled} onClick={() => onPick(s)} title={s.shows[lang]} className="group flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left leading-snug enabled:hover:bg-model-wash enabled:hover:text-model disabled:cursor-default disabled:opacity-45">{s.q[lang]}<span aria-hidden className="shrink-0 opacity-0 group-hover:opacity-100"><Icon d={SEND} /></span></button>
               </li>
             ))}
           </ul>
@@ -187,11 +226,11 @@ function Actions({ turn, lang, shown, onShow, onReplay }: { turn: Turn; lang: La
     const res = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trace_id: r.trace_id, verdict }) }).catch(() => null);
     setMark(res?.ok ? verdict : "failed");
   };
-  const button = "flex h-8 items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-soft hover:bg-ink/5 hover:text-ink aria-pressed:bg-ink/10 aria-pressed:text-ink";
+  const button = "flex h-8 items-center gap-1 rounded-full px-2 text-[13px] font-medium text-soft hover:bg-ink/5 hover:text-ink aria-pressed:bg-ink/10 aria-pressed:text-ink";
   return (
-    <div className="mt-3 -ml-2.5">
+    <div className="mt-1">
       <div className="flex flex-wrap items-center">
-        <button type="button" onClick={onReplay} className={button}><Icon d={PLAY} />{t("replay")}</button>
+        <button type="button" onClick={onReplay} aria-label={t("replay")} title={t("replay")} className={button}><Icon d={PLAY} /></button>
         {!turn.recorded && ([["right", UP], ["wrong", DOWN]] as const).map(([v, d]) => ( // a recorded run has no trace on this machine
           <button key={v} type="button" onClick={() => send(v)} aria-pressed={mark === v} aria-label={t(v)} title={t(v)} className={button}><Icon d={d} /></button>
         ))}

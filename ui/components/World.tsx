@@ -71,8 +71,8 @@ const Plinth = memo(function Plinth() {
   }, []);
   return (
     <>
-      <mesh geometry={plinth} castShadow receiveShadow><meshStandardMaterial color="#e6e9ef" roughness={0.85} /></mesh>
-      <mesh geometry={lane} position={[0, 0.01, 0]} receiveShadow><meshStandardMaterial color="#c6ccd7" roughness={0.9} /></mesh>
+      <mesh geometry={plinth} castShadow receiveShadow><meshStandardMaterial color="#cbd9ea" roughness={0.85} /></mesh>
+      <mesh geometry={lane} position={[0, 0.01, 0]} receiveShadow><meshStandardMaterial color="#a9bdd8" roughness={0.9} /></mesh>
     </>
   );
 });

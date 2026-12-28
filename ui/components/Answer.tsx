@@ -58,17 +58,17 @@ export default function Answer({ run, lang, onNumber }: { run: Run; lang: Lang; 
     let at = start;
     return text.split(/(\*\*)/).reduce<{ bold: boolean; nodes: ReactNode[] }>((acc, part) => {
       if (part === "**") acc.bold = !acc.bold;
-      else acc.nodes.push(acc.bold ? <strong key={at} className="font-semibold">{numbers(part, at)}</strong> : <span key={at}>{numbers(part, at)}</span>);
+      else acc.nodes.push(acc.bold ? <strong key={at} className="font-bold">{numbers(part, at)}</strong> : <span key={at}>{numbers(part, at)}</span>);
       at += part.length;
       return acc;
     }, { bold: false, nodes: [] }).nodes;
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5 text-[15.5px]">
       {blocks.map((b) => b.indent ? (
         <div key={b.start} className="flex gap-2" style={{ paddingLeft: (b.indent - 1) * 16 }}>
-          <span aria-hidden className="mt-[0.62em] size-1 shrink-0 rounded-full bg-soft" />
+          <span aria-hidden className="mt-[0.55em] size-1.5 shrink-0 rounded-full bg-ink" />
           <div>{inline(b.text, b.start)}</div>
         </div>
       ) : <p key={b.start}>{inline(b.text, b.start)}</p>)}

@@ -98,11 +98,7 @@ export const SAMPLES: SampleGroup[] = [
 ];
 
 /** The demo shows the needs of the first tab in order: one question for each of the first three. The fourth, no change to their systems, shows in how all of them run. */
-export const GUIDE: { id: string; next: Record<Lang, string> }[] = [
-  { id: "staffing", next: { en: "Start: who is short tomorrow?", vi: "Bắt đầu: mai hub nào thiếu?" } },
-  { id: "why", next: { en: "Next: why did it happen?", vi: "Tiếp: vì sao lại vậy?" } },
-  { id: "caught", next: { en: "Next: never a made-up number", vi: "Tiếp: không có số bịa" } },
-];
+export const GUIDE = ["staffing", "why", "caught"];
 export const sampleOf = (id: string) => SAMPLES.flatMap((g) => g.samples).find((s) => s.id === id)!;
 /** Which need a question shows, or -1. */
-export const needOf = (question?: string) => GUIDE.findIndex((g) => Object.values(sampleOf(g.id).q).includes(question ?? ""));
+export const needOf = (question?: string) => GUIDE.findIndex((id) => Object.values(sampleOf(id).q).includes(question ?? ""));

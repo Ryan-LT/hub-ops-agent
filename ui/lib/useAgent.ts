@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lang } from "./copy.ts";
 import { type Ev, hold, newRun, parseEvents, reduce, type Run } from "./run.ts";
 
-export interface Turn { id: number; run: Run; recorded: boolean; live: boolean }
+export interface Turn { id: number; run: Run; recorded: boolean; live: boolean; topic: boolean } // topic: it starts a new one
 export interface Settings { model: string; playbooks: boolean }
 
 /** Waits, or returns at once when Stop is pressed or was pressed before. */
@@ -13,6 +13,10 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((done) => 
   const timer = setTimeout(done, ms);
   signal?.addEventListener("abort", () => { clearTimeout(timer); done(); }, { once: true });
 });
+
+/** The earlier answers the AI gets with a follow-up question: at most three, and none from before the topic began. */
+export const context = (turns: Pick<Turn, "run" | "recorded" | "topic">[]) =>
+  turns.slice(Math.max(0, turns.findLastIndex((t) => t.topic))).filter((t) => t.run.result && !t.recorded).slice(-3).map((t) => t.run.result!.trace_id);
 
 export const LOST = "The web page lost its server. Start it again with: npm run dev";
 /** Events as they arrive from the live agent. */
@@ -73,8 +77,8 @@ export function useAgent() {
     let history: string[] = [];
     setTurns((all) => {
       id = all.length;
-      history = all.filter((t) => t.run.result && !t.recorded).slice(-3).map((t) => t.run.result!.trace_id);
-      return [...all, { id, run: newRun(question), recorded: false, live: true }];
+      history = sample ? [] : context(all); // with an earlier answer in front of it the AI can answer the same question differently
+      return [...all, { id, run: newRun(question), recorded: false, live: true, topic: !!sample }];
     });
     const recorded = !(await checkModels())?.includes(settings.model) && !!sample; // the question is on screen before this answer comes back
     if (!current()) return;

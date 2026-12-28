@@ -51,7 +51,7 @@ function Diagram({ run, beat, open, lang, model, onOpen }: { run?: Run; beat?: B
   const turn = run ? turnOf(run, beat?.id ?? 0) : 0;
   return (
     <section aria-label={say("How the agent is built", "Agent được dựng thế nào")} className={`${CARD} shrink-0 overflow-x-auto p-4`}>
-      <div className="grid min-w-[53rem] grid-cols-[5.2rem_0.8rem_6rem_0.8rem_minmax(0,1fr)_0.8rem_6.4rem_0.8rem_6.6rem] items-center gap-x-1.5">
+      <div className="grid min-w-[52rem] grid-cols-[5.2rem_0.8rem_6rem_0.8rem_minmax(0,1fr)_0.8rem_6.4rem_0.8rem_6.6rem] items-center gap-x-1.5">
         {node("chat")}<Arrow />{node("harness")}<Arrow />
         <div className="rounded-2xl border border-line px-3 pt-2 pb-2.5">
           <p className="mb-2 flex justify-between text-xs text-soft"><span className="font-semibold text-ink">{say("Agent loop", "Vòng lặp (agent loop)")}</span><span className="tabular-nums">{turn ? say(`turn ${turn} of at most ${run!.start?.limits?.steps ?? 6}`, `vòng ${turn}, tối đa ${run!.start?.limits?.steps ?? 6}`) : say("at most 6 turns, after the playbook step", "tối đa 6 vòng, sau bước chọn quy trình")}</span></p>

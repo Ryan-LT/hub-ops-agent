@@ -10,7 +10,7 @@ import { ARRIVES, AT, DOCKS, HOME, type Pose, ride } from "@/lib/route";
 import { type Beat, whoActs } from "@/lib/run";
 import { person, RIDER, rider, TOY } from "./World";
 
-export const HUE = { you: "#1d1d1f", model: "#0071e3", code: "#1d7a35", stop: "#d70015", kraft: "#c8955a" };
+export const HUE = { you: "#10203a", model: "#1463d8", code: "#11764a", stop: "#c9242d", kraft: "#c8955a" };
 const PASS = "#30d158";
 const GLOW: Record<string, string> = { [HUE.you]: "#aeb4c2", [HUE.model]: "#1f93ff", [HUE.code]: "#1fbf56", [HUE.stop]: "#ff3347" }; // the same colours as light, on a dark belt
 const BELT = 0.42; // height of the belt's surface
@@ -35,8 +35,8 @@ const M = {
   white: new THREE.MeshPhysicalMaterial({ color: "#f3f4f7", roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.3 }),
   metal: new THREE.MeshStandardMaterial({ color: "#c3c7cf", metalness: 0.95, roughness: 0.28 }),
   dark: new THREE.MeshPhysicalMaterial({ color: "#202227", roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.2 }),
-  belt: new THREE.MeshStandardMaterial({ color: "#3d4048", roughness: 0.75 }),
-  roller: new THREE.MeshStandardMaterial({ color: "#565a64", roughness: 0.5, metalness: 0.4 }),
+  belt: new THREE.MeshStandardMaterial({ color: "#39445a", roughness: 0.75 }),
+  roller: new THREE.MeshStandardMaterial({ color: "#56627a", roughness: 0.5, metalness: 0.4 }),
   kraft: new THREE.MeshStandardMaterial({ color: "#d39c5b", roughness: 0.8 }),
   green: new THREE.MeshPhysicalMaterial({ color: "#1c9a45", roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.15 }),
   red: new THREE.MeshPhysicalMaterial({ color: "#e0182d", roughness: 0.35, clearcoat: 0.7 }),
@@ -231,7 +231,7 @@ export function Parcel({ now, live, elapsed }: Shared) {
 export function Manager({ now, live, elapsed }: Shared) {
   const body = useRef<THREE.Group>(null);
   const arms = useRef<(THREE.Group | null)[]>([]);
-  const shape = useMemo(() => person("#3b475c", "#2b2522", false), []);
+  const shape = useMemo(() => person("#2f4a7d", "#10203a", false), []);
   useFrame((_, delta) => {
     const t = elapsed(), p = now.current, beat = live.current, back = leaving(beat) && t > ARRIVES;
     const hands = (beat?.kind === "question" && t < 0.7) || (back && t < ARRIVES + 1.4); // gives the question away, takes the answer
@@ -248,7 +248,7 @@ export function Manager({ now, live, elapsed }: Shared) {
         <mesh geometry={shape} material={TOY} position={[0, 0.03, 0]} castShadow />
         {[-1, 1].map((s, i) => (
           <group key={s} ref={(g) => { arms.current[i] = g; }} position={[s * 0.15, 0.6, 0]}>
-            <mesh position={[0, -0.16, 0]} castShadow><capsuleGeometry args={[0.052, 0.22, 6, 14]} /><meshStandardMaterial color="#3b475c" roughness={0.7} /></mesh>
+            <mesh position={[0, -0.16, 0]} castShadow><capsuleGeometry args={[0.052, 0.22, 6, 14]} /><meshStandardMaterial color="#2f4a7d" roughness={0.7} /></mesh>
             <mesh position={[0, -0.32, 0]}><sphereGeometry args={[0.06, 14, 14]} /><meshStandardMaterial color="#f0c199" roughness={0.7} /></mesh>
           </group>
         ))}
@@ -735,9 +735,9 @@ export function Ground({ now, hue, lang }: { now: Shared["now"]; hue: string; la
           float d = box(p - zones[i].xy, zones[i].zw, .55);
           if (i == 2) d = min(d, box(p - nook.xy, nook.zw, .55));
           float e = fwidth(d);
-          vec3 tint = mix(vec3(.0, .44, .89), vec3(.11, .62, .28), code[i]);
-          c = over(vec4(tint, (1. - smoothstep(-e, e, d)) * (.075 + .05 * smoothstep(-1.4, 0., d))), c);
-          c = over(vec4(tint, (1. - smoothstep(.02, .02 + e * 1.4, abs(d))) * .5), c);
+          vec3 tint = mix(vec3(.08, .39, .85), vec3(.07, .52, .32), code[i]);
+          c = over(vec4(tint, (1. - smoothstep(-e, e, d)) * (.08 + .07 * smoothstep(-1.4, 0., d))), c);
+          c = over(vec4(tint, (1. - smoothstep(.02, .02 + e * 1.4, abs(d))) * .75), c);
         }
         float r = distance(p, spot.xy);
         c = over(vec4(hue, spot.z * (.34 * exp(-r * r * .28) + .22 * smoothstep(.12, .0, abs(r - 1.2 - fract(time * .45) * 1.9)) * (1. - fract(time * .45)))), c);
@@ -755,9 +755,9 @@ export function Ground({ now, hue, lang }: { now: Shared["now"]; hue: string; la
   return (
     <>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1, 0.014, -1]} material={material} renderOrder={-3}><planeGeometry args={[27, 18.6]} /></mesh>
-      <Words at={[0, 4.98]} width={3.1} color="#0062c4">{LABELS[lang][0]}</Words>
-      <Words at={[4.35, 4.98]} width={3.1} color="#17692e">{LABELS[lang][1]}</Words>
-      <Words at={[-9.6, -0.95]} width={2.7} color="#17692e">{LABELS[lang][2]}</Words>
+      <Words at={[0, 4.98]} width={3.1} color="#0d4fae">{LABELS[lang][0]}</Words>
+      <Words at={[4.35, 4.98]} width={3.1} color="#0d5f3b">{LABELS[lang][1]}</Words>
+      <Words at={[-9.6, -0.95]} width={2.7} color="#0d5f3b">{LABELS[lang][2]}</Words>
     </>
   );
 }

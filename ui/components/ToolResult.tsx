@@ -20,9 +20,9 @@ function Bar({ label, value, max, text, color = "bg-code", mark, note, wide, i =
     </div>
   );
 }
-const Panel = ({ title, children, note }: { title: string; children: ReactNode; note?: string }) => (
+const Panel = ({ title, children, note, keep }: { title: string; children: ReactNode; note?: string; keep?: boolean }) => (
   <section className="min-w-0 space-y-2 @4xl:space-y-1.5">
-    <h4 className="text-[13px] leading-snug font-semibold">{title}{note && <span className="block text-xs font-normal text-soft @4xl:ml-2 @4xl:inline">{note}</span>}</h4>
+    <h4 data-keep={keep} className="text-[13px] leading-snug font-semibold">{title}{note && <span className="block text-xs font-normal text-soft @4xl:ml-2 @4xl:inline">{note}</span>}</h4>
     {children}
   </section>
 );
@@ -55,8 +55,12 @@ const Chip = ({ kind, lang, by }: { kind: string; lang: Lang; by?: number }) => 
   <span className={`inline-block shrink-0 rounded-full px-2 py-px text-xs font-semibold whitespace-nowrap ${CHIP[kind] ?? "bg-wash text-soft"}`}>{word(kind, lang)}{by ? (lang === "vi" ? ` ${by}` : ` by ${by}`) : ""}</span>
 );
 
-/** What a query returned, drawn for someone who does not read JSON. */
-export default function ToolResult({ step, lang, brief }: { step: Step; lang: Lang; brief?: boolean }) {
+/** What a query returned, drawn for someone who does not read JSON. `slim`: no headings (still read out) and no advice, for the card under the scene. */
+export default function ToolResult({ slim, ...props }: { step: Step; lang: Lang; brief?: boolean; slim?: boolean }) {
+  return slim ? <div className="[&_[data-more]]:hidden [&_h4:not([data-keep])]:sr-only"><Drawn {...props} /></div> : <Drawn {...props} />;
+}
+
+function Drawn({ step, lang, brief }: { step: Step; lang: Lang; brief?: boolean }) {
   const t = ui(lang);
   const r = step.result as any;
   if (!r) return null;
@@ -85,7 +89,7 @@ export default function ToolResult({ step, lang, brief }: { step: Step; lang: La
         {r.hubs.map((h: any, i: number) => {
           const status = h.status.split(":")[0];
           return (
-            <div key={h.hub} className="grid items-center gap-x-3 gap-y-1 @md:grid-cols-[1fr_9.5rem] @4xl:grid-cols-[1fr_16rem]">
+            <div key={h.hub} className="grid items-center gap-x-3 gap-y-1 @md:grid-cols-[1fr_9.5rem] @2xl:grid-cols-[1fr_13.5rem] @4xl:grid-cols-[1fr_16rem]">
               <Bar i={i} label={word(h.hub, lang)} value={h.confirmed_shippers} max={max} mark={h.required_shippers} color={status === "short" ? "bg-stop" : status === "tight" ? "bg-[#ff9f0a]" : status === "ok" ? "bg-code" : "hatched"}
                 text={h.required_shippers != null ? `${h.confirmed_shippers} / ${h.required_shippers}` : `${h.confirmed_shippers} / ?`} />
               {h.required_shippers != null ? <span><Chip kind={status} lang={lang} by={h.short_by} /></span> : <span className="text-xs leading-tight text-soft">{t(h.status.endsWith("no roster") ? "noRoster" : "noForecast")}</span>}
@@ -123,7 +127,7 @@ function Findings({ result, lang, most }: { result: any; lang: Lang; most?: numb
         return (
         <motion.li key={f.rule} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }} className="grid grid-cols-[6.75rem_1fr] gap-3 text-[13.5px] leading-snug">
           <span><Chip kind={f.severity} lang={lang} /></span>
-          <span>{finding}<span className="mt-0.5 block text-soft"><span className="font-semibold">{ui(lang)("nextStep")}:</span> {next}</span></span>
+          <span>{finding}<span data-more className="mt-0.5 block text-soft"><span className="font-semibold">{ui(lang)("nextStep")}:</span> {next}</span></span>
         </motion.li>
         );
       })}
@@ -136,7 +140,7 @@ function Review({ result, lang, brief }: { result: any; lang: Lang; brief?: bool
   const max = Math.max(1, ...result.hubs.map((h: any) => h.priority));
   return (
     <div className="space-y-4">
-      <Panel title={`${word(result.hubs[0].hub, lang)} ${ui(lang)("firstHub")}`}>
+      <Panel keep title={`${word(result.hubs[0].hub, lang)} ${ui(lang)("firstHub")}`}>
         <Findings result={result.hubs[0]} lang={lang} most={brief ? 2 : 3} />
       </Panel>
       {!brief && <Panel title={ui(lang)("priority")}>

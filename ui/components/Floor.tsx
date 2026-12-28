@@ -102,7 +102,7 @@ export default function Floor({ beats, focus, elapsed, lang, signs, calm, cover,
 /** Light as in a photo studio: soft boxes that show as highlights on everything glossy, and one lamp that casts the shadows. */
 const Studio = memo(function Studio() {
   const backdrop = useMemo(() => { // part of the picture, not the page behind it: edges against nothing get a bright line
-    const shades = ["#cdd4df", "#f5f5f7"].flatMap((c) => [...new THREE.Color(c).multiplyScalar(1.25).toArray(), 1]); // from the bottom up
+    const shades = ["#e3ebf5", "#f8fafd"].flatMap((c) => [...new THREE.Color(c).multiplyScalar(1.25).toArray(), 1]); // from the bottom up
     const t = new THREE.DataTexture(Uint16Array.from(shades, (v) => THREE.DataUtils.toHalfFloat(v)), 1, 2, THREE.RGBAFormat, THREE.HalfFloatType); // finer than 8 bits, or the shades show as stripes
     t.magFilter = THREE.LinearFilter;
     t.needsUpdate = true;
@@ -238,10 +238,12 @@ function PlaceSigns({ layer, now, hue, live, elapsed, cover, over }: Shared & Pi
     signs.forEach(({ place, x, y, z, el, main, lit, width, height }) => {
       el.toggleAttribute("data-lit", lit);
       const bike = place === "out" && leaving(beat) ? ride(t).bike : null; // the answer's name travels with it
-      const [px, py] = project(bike?.x ?? x, y, bike?.z ?? z);
+      const [along, py] = project(bike?.x ?? x, y, bike?.z ?? z);
       const highest = top + height * 0.7, sy = main ? Math.max(highest, py) : py;
+      const under = main && over?.().find(([ox, oy, ow, oh]) => ox < size.width / 2 && Math.abs(ox - along) < (ow + width) / 2 && Math.abs(oy - sy) < (oh + height) / 2);
+      const px = under ? under[0] + (under[2] + width) / 2 : along; // the one in use is always shown, beside the words and not on them
       const room = el.hasAttribute("data-off") ? 5 : 1; // a hidden name needs more room to come back, so it does not flicker
-      const off = v.z > 1 || (!main && (sy < highest + (room > 2 ? 6 : 0) || taken.some(([ox, oy, ow, oh]) => Math.abs(ox - px) < (ow + width) / 2 + room && Math.abs(oy - sy) < (oh + height) / 2 + room)));
+      const off = v.z > 1 || (!main && (sy < highest + (room > 2 ? 6 : 0) || (bottom > 0 && sy > size.height - bottom - height * 0.7 - (room > 2 ? 6 : 0)) || taken.some(([ox, oy, ow, oh]) => Math.abs(ox - px) < (ow + width) / 2 + room && Math.abs(oy - sy) < (oh + height) / 2 + room)));
       el.toggleAttribute("data-off", off); // its station is out of view, or another name is there already
       if (!off) taken.push([px, sy, width, height]);
       el.style.transform = `translate(${px}px, ${sy}px) translate(-50%, -50%)`;

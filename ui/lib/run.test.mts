@@ -8,7 +8,7 @@ import { toRequest } from "./request.ts";
 import { pose } from "./route.ts";
 import { claims, figures, newRun, pace, parseEvents, reduce, tour, whoActs } from "./run.ts";
 import { GUIDE, needOf, sampleOf, SAMPLES } from "./samples.ts";
-import { fromAgent } from "./useAgent.ts";
+import { context, fromAgent } from "./useAgent.ts";
 import { beatFor, LIBRARY, loopRow, type Part, partsOf, picked, tables } from "./tech.ts";
 import { THU_DUC } from "./value.ts";
 
@@ -167,7 +167,7 @@ test("the numbers on the opening page are the demo data's own", () => {
 });
 
 test("the demo walks through the first three needs, and the request comes from the lookup", () => {
-  for (const [i, g] of GUIDE.entries()) for (const lang of ["en", "vi"] as const) assert.equal(needOf(sampleOf(g.id).q[lang]), i);
+  for (const [i, id] of GUIDE.entries()) for (const lang of ["en", "vi"] as const) assert.equal(needOf(sampleOf(id).q[lang]), i);
   assert.equal(needOf("something else"), -1);
   for (const lang of ["en", "vi"]) {
     const { day, ...rest } = toRequest(load(`staffing.${lang}`))!;
@@ -180,4 +180,13 @@ test("the demo walks through the first three needs, and the request comes from t
   const with2 = JSON.parse(JSON.stringify(result));
   for (const c of with2.tool_calls) for (const h of c.result.hubs ?? []) h.short_by = 2;
   assert.equal(toRequest({ ...run, result: with2 }), null); // the handbook asks for more than 2
+});
+
+test("a follow-up question brings the answers of its own topic, and nothing from before it", () => {
+  const turn = (id: string, topic = false, recorded = false) => ({ topic, recorded, run: { ...newRun(), result: { trace_id: id } as never } });
+  assert.deepEqual(context([]), []);
+  assert.deepEqual(context([turn("a"), turn("b")]), ["a", "b"]); // typed questions only
+  assert.deepEqual(context([turn("a", true), turn("b"), turn("c", true), turn("d")]), ["c", "d"]);
+  assert.deepEqual(context([turn("a", true), turn("b"), turn("c"), turn("d")]), ["b", "c", "d"]); // three at most
+  assert.deepEqual(context([turn("a", true, true)]), []); // a recording has no trace here
 });

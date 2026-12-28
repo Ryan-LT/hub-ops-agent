@@ -22,7 +22,7 @@ export default function Notes() {
   const onDeal = (to: typeof deal) => change(() => ({ deal: to }));
   const { at, step } = talk.decks[deck ?? "problem"];
   const lines = spoken(deal)[deck ?? "problem"], line = lines[at][step], next = lines[at][step + 1] ?? lines[at + 1]?.[0];
-  const ask = (i: number) => sampleOf(GUIDE[i].id).q[lang];
+  const ask = (i: number) => sampleOf(GUIDE[i]).q[lang];
   const button = "rounded-lg bg-white/15 px-3 py-1 font-medium hover:bg-white/25 disabled:opacity-35";
   return (
     <MotionConfig reducedMotion="user">

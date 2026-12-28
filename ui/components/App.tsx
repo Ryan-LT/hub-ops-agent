@@ -3,10 +3,10 @@
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
 import { memo, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { actor, beatWho, describe, type Lang, type Place, station, ui } from "@/lib/copy";
+import { describe, type Lang, type Place, station, ui } from "@/lib/copy";
 import { NEEDS } from "@/lib/problem";
 import { toRequest } from "@/lib/request";
-import { type Beat, isBad, type Run, tour } from "@/lib/run";
+import { type Beat, type Run, tour } from "@/lib/run";
 import { GUIDE, needOf, type Sample } from "@/lib/samples";
 import { isDeck, type Mode, move, open as openPage, toneOf, useKeys, useTalk } from "@/lib/talk";
 import { type Turn, useAgent } from "@/lib/useAgent";
@@ -101,6 +101,13 @@ export default function App() {
   const showSteps = () => { if (!matchMedia("(min-width: 64rem)").matches) scrollTo({ top: 0, behavior: "smooth" }); }; // on a phone the steps are above the chat
   const demo = () => { setTechnical(false); go("overview"); };
   const wide = mode !== "overview"; // the other pages are not about one question, so the chat steps aside
+  const walk = ( // through the finished steps; it keeps its place while there are none
+    <div role="group" aria-label={t("steps")} className={`flex shrink-0 items-center gap-0.5 transition-opacity ${open ? "" : "invisible opacity-0"}`}>
+      <StepButton label={t("stepBack")} disabled={focus === 0} onClick={() => pickStep(focus - 1)} path="M10 3.5 5.5 8l4.5 4.5" />
+      <StepButton label={t(playing ? "pause" : "play")} onClick={() => { closeDraft(); if (!playing && focus === last) setPicked(0); setPlaying(!playing); }} path={playing ? "M6 4v8M10 4v8" : "M6 4v8l6-4z"} fill={!playing} />
+      <StepButton label={t("stepOn")} disabled={focus === last} onClick={() => pickStep(focus + 1)} path="M6 3.5 10.5 8 6 12.5" />
+    </div>
+  );
   const shared = { id: turn?.id, run: turn?.run, recorded: !!turn?.recorded, focus, live: !!turn?.live, lang, onPick: pickStep };
 
   return (
@@ -128,14 +135,10 @@ export default function App() {
 
         <div className="relative flex min-h-0 flex-1 flex-col">
         {/* keeps its size while another page is open, so the scene is never measured and built again */}
-        <div className={`lg:grid-cols-[22rem_minmax(0,1fr)] ${wide ? "invisible absolute inset-0 grid max-lg:hidden" : "grid min-h-0 flex-1"}`}>
+        <div className={`lg:grid-cols-[23.5rem_minmax(0,1fr)] ${wide ? "invisible absolute inset-0 grid max-lg:hidden" : "grid min-h-0 flex-1"}`}>
           <Chat turns={turns} lang={lang} live={live} offline={models !== undefined && !models?.includes(model)} shown={turn?.id} onAsk={start} onStop={stop} onReset={fresh}
             met={met} guess={guess} drafting={technical ? null : drafting}
             onDraft={(id) => { setActive(id); setTechnical(false); setPlaying(false); setDrafting(id); showSteps(); }}
-            onNext={(s) => { // a new chat each time: with an earlier answer in front of it the AI can answer the same question differently
-              if (s) { fresh(); start(s.q[lang], s); }
-              else go("value");
-            }}
             onShow={(id) => { closeDraft(); setActive(id); }} onReplay={setReplaying}
             onNumber={(id, call) => {
               const steps = turns[id].run.beats.flatMap((b, i) => (b.kind === "tool" || b.kind === "playbook" ? [i] : []));
@@ -145,35 +148,28 @@ export default function App() {
               setTimeout(() => setPicked(steps[call]), 0); // after the turn change has cleared the old step
               showSteps();
             }} />
-          <main className="order-first flex min-h-0 min-w-0 flex-col lg:order-none">
+          <main className={`order-first flex min-h-0 min-w-0 flex-col lg:order-none ${technical ? "" : "bg-[#f8fafd]"}`}>
               <div className="relative z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-3 text-[13px]">
-                {open && (
-                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} role="group" aria-label={t("steps")} className="flex items-center gap-1 rounded-full xl:bg-panel xl:pr-3.5">
-                    <StepButton label={t("stepBack")} disabled={focus === 0} onClick={() => pickStep(focus - 1)} path="M10 3.5 5.5 8l4.5 4.5" />
-                    <StepButton label={t(playing ? "pause" : "play")} onClick={() => { closeDraft(); if (!playing && focus === last) setPicked(0); setPlaying(!playing); }} path={playing ? "M6 4v8M10 4v8" : "M6 4v8l6-4z"} fill={!playing} />
-                    <StepButton label={t("stepOn")} disabled={focus === last} onClick={() => pickStep(focus + 1)} path="M6 3.5 10.5 8 6 12.5" />
-                    <span className="ml-1.5 whitespace-nowrap text-soft tabular-nums">{t("step")} {focus + 1}/{last + 1}</span>
-                  </motion.div>
-                )}
+                {technical && walk}
                 {technical && (
                   <>
                     <label className="flex items-center gap-2">
                       <span className="whitespace-nowrap text-soft">{t("playbooks")}</span>
                       <input type="checkbox" role="switch" checked={playbooks} disabled={live} onChange={(e) => setPlaybooks(e.target.checked)} className="peer sr-only" />
-                      <span aria-hidden className="relative h-[22px] w-9 rounded-full bg-line transition-colors peer-checked:bg-[#34c759] peer-focus-visible:ring-3 peer-focus-visible:ring-model/50 after:absolute after:top-0.5 after:left-0.5 after:size-[18px] after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-3.5" />
+                      <span aria-hidden className="relative h-[22px] w-9 rounded-full bg-line transition-colors peer-checked:bg-code peer-focus-visible:ring-3 peer-focus-visible:ring-model/50 after:absolute after:top-0.5 after:left-0.5 after:size-[18px] after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-3.5" />
                     </label>
                     <select aria-label={t("model")} value={model} onChange={(e) => setModel(e.target.value)} disabled={live} className="rounded-md bg-ink/5 px-2 py-1 font-medium">
                       {[...new Set([DEFAULT_MODEL, ...(models ?? [])])].map((m) => <option key={m}>{m}</option>)}
                     </select>
                   </>
                 )}
-                {!technical && <p className="ml-auto hidden items-center gap-1.5 rounded-full bg-panel/90 px-3 py-1 text-soft min-[1360px]:flex"><span className={`size-2 rounded-full ${WHO.model}`} />AI<span className={`ml-2 size-2 rounded-full ${WHO.code}`} />Code</p>}
-                <div className={`rounded-lg bg-floor ${technical ? "ml-auto" : "ml-auto min-[1360px]:ml-0"}`}>
+                {!technical && <p className="ml-auto hidden items-center gap-1.5 rounded-full bg-panel/90 px-3 py-1 text-soft min-[85rem]:flex"><span className={`size-2 rounded-full ${WHO.model}`} />AI<span className={`ml-2 size-2 rounded-full ${WHO.code}`} />Code</p>}
+                <div className={`rounded-lg bg-floor ${technical ? "ml-auto" : "ml-auto min-[85rem]:ml-0"}`}>
                   <Segmented value={technical ? "technical" : "simple"} onChange={(v) => setTechnical(v === "technical")} label={t("detail")} options={[["simple", t("simple")], ["technical", t("technical")]]} />
                 </div>
               </div>
             {!wide && technical && <Technical {...shared} model={model} />}
-            {seen.overview && <Overview {...shared} hidden={technical} paused={wide || !!replaying} draft={request && <Draft key={turn!.id} request={request} lang={lang} state={drafts[turn!.id] ?? { approved: false }} onChange={(d) => setDrafts({ ...drafts, [turn!.id]: d })} onClose={closeDraft} />} />}
+            {seen.overview && <Overview {...shared} walk={walk} hidden={technical} paused={wide || !!replaying} draft={request && <Draft key={turn!.id} request={request} lang={lang} state={drafts[turn!.id] ?? { approved: false }} onChange={(d) => setDrafts({ ...drafts, [turn!.id]: d })} onClose={closeDraft} />} />}
           </main>
         </div>
         {page("problem", <Problem lang={lang} place={placeOf("problem", talk, change)} guess={guess} onGuess={(i) => change(() => ({ guess: i }))} />)}
@@ -210,7 +206,7 @@ function Segmented<T extends string>({ value, onChange, options, label, small }:
 
 function StepButton({ label, path, fill, ...button }: { label: string; path: string; fill?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
-    <button type="button" aria-label={label} title={label} {...button} className="grid size-8 place-items-center rounded-full bg-panel shadow-[0_1px_3px_rgba(0,0,0,0.18)] enabled:hover:bg-wash disabled:opacity-35">
+    <button type="button" aria-label={label} title={label} {...button} className="grid size-8 place-items-center rounded-full enabled:hover:bg-ink/[0.07] disabled:opacity-30">
       <svg viewBox="0 0 16 16" aria-hidden className="size-4" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
     </button>
   );
@@ -218,8 +214,8 @@ function StepButton({ label, path, fill, ...button }: { label: string; path: str
 
 export interface ViewProps { id?: number; run?: Run; recorded: boolean; focus: number; live: boolean; lang: Lang; onPick: (step: number) => void }
 
-/** What a hub manager sees: one sentence about what is happening, the floor, and the result. Never taken away once opened: building the 3D floor again is a visible hitch. */
-function Overview({ id, run, focus, live, lang, onPick, hidden, paused, draft }: ViewProps & { hidden: boolean; paused: boolean; draft: ReactNode }) {
+/** What a hub manager sees: the floor, and under it the steps and the result. The presenter explains, so no words lie over the scene, except about a station someone clicks. Never taken away once opened: building the 3D floor again is a visible hitch. */
+function Overview({ id, run, focus, live, lang, onPick, walk, hidden, paused, draft }: ViewProps & { walk: ReactNode; hidden: boolean; paused: boolean; draft: ReactNode }) {
   const [place, setPlace] = useState<Place | null>(null); // a station someone clicked
   const t = ui(lang);
   const calm = useReducedMotion();
@@ -237,51 +233,35 @@ function Overview({ id, run, focus, live, lang, onPick, hidden, paused, draft }:
   const began = useRef(0);
   useLayoutEffect(() => { began.current = performance.now(); }, [onFloor, id]);
   useEffect(() => { setPlace(null); }, [focus, id]);
-  const [bare, setBare] = useState(false); // only the scene, the steps put away
-  const words = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const card = useRef<HTMLDivElement>(null);
-  const cover = (): Cover => {
-    const top = words.current?.offsetHeight ?? 0;
-    return [top || 64, beat && !bare && panel.current ? panel.current.offsetHeight + 16 : 0, top ? 0 : 16 + (card.current?.offsetWidth ?? 0)];
-  };
-  const over = (): Box[] => { // the words, when they are a card in the corner, and the buttons of Stage
-    const top = words.current?.offsetHeight ?? 0, width = card.current?.offsetWidth ?? 0, height = card.current?.offsetHeight ?? 0, side = card.current?.offsetParent?.clientWidth ?? 0;
-    return [[side - 32, (top || 48) + 104, 48, 208], ...(top ? [] : [[16 + width / 2, 56 + height / 2, width, height] as Box])];
-  };
+  const size = () => [card.current?.offsetWidth ?? 0, card.current?.offsetHeight ?? 0];
+  const cover = (): Cover => [64, beat && panel.current ? panel.current.offsetHeight + 16 : 0, size()[0] && size()[0] + 16];
+  const over = (): Box[] => { const [width, height] = size(); return width ? [[16 + width / 2, 56 + height / 2, width + 20, height + 20]] : []; };
   const elapsed = useCallback(() => (calm ? 999 : (performance.now() - began.current) / 1000), [calm]);
-  const who = run && beat && !place && !draft ? actor(run, focus, lang) : "";
-  const head = draft ? { title: t("requestTitle"), what: t("requestWhat") } : place ? station(place, lang) : beat ? describe(beat, lang) : { title: t("idleTitle"), what: t("idleWhat") };
+  const about = place && station(place, lang);
 
   return (
-    <div hidden={hidden} className="flex min-h-0 flex-1 flex-col [--head:11.5rem] sm:[--head:7.6rem] min-[1140px]:[--head:5.8rem] xl:[--head:3rem]">
-      {/* one height for every step, so the floor under it never moves; on a wide screen a card in the corner, so the scene has the whole height */}
-      <div ref={words} className="pointer-events-none relative z-10 h-(--head) shrink-0 px-8 pt-1 text-center min-[1140px]:-mt-7 xl:mt-0 xl:h-0 xl:p-0 xl:text-left" aria-live="polite">
-        <div ref={card} className="xl:absolute xl:top-2 xl:left-4 xl:min-h-36 xl:w-[23rem] xl:rounded-2xl xl:bg-panel xl:px-5 xl:py-4 xl:shadow-[0_2px_16px_rgba(0,0,0,0.07)]">
-          <motion.div key={who + head.title} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16 }}>
-          <p className={`mb-1 flex h-6 items-center justify-center gap-2 text-[13px] font-medium xl:justify-start ${who ? "" : "xl:hidden"}`}>
-            {who && <><span className={`size-2 rounded-full ${isBad(beat!) ? "bg-stop" : WHO[beatWho(beat!)]}`} />{who}</>}
-          </p>
-          <h2 className={`text-[1.75rem] leading-tight xl:text-[1.375rem] font-semibold text-balance ${beat && !place && !draft && isBad(beat) ? "text-stop" : ""}`}>{head.title}</h2>
-          <p className="mx-auto mt-1 max-w-[78ch] text-balance text-soft xl:text-sm xl:text-pretty">{head.what}</p>
-        </motion.div>
-        </div>
-      </div>
+    <div hidden={hidden} className="relative flex min-h-0 flex-1 flex-col">
+      <p aria-live="polite" className="sr-only">{beat && describe(beat, lang).title}</p>
       <div className="relative flex flex-1 flex-col">
-        {/* the scene fills the space behind the words and the steps too: they lie over it and the camera makes room, so the canvas never changes size */}
-        <div className="absolute inset-x-0 -top-(--head) bottom-0">
-          <Stage beats={beats} focus={onFloor} elapsed={elapsed} lang={lang} selected={place} onStation={(p) => setPlace(place === p ? null : p)} cover={cover} over={over} calm={!!calm} paused={hidden || paused} bare={bare} onBare={beat && !draft ? () => setBare(!bare) : undefined} />
+        {/* the scene fills the space behind the buttons above and the steps too: they lie over it and the camera makes room, so the canvas never changes size */}
+        <div className="absolute inset-x-0 -top-12 bottom-0">
+          <Stage beats={beats} focus={onFloor} elapsed={elapsed} lang={lang} selected={place} onStation={(p) => setPlace(place === p ? null : p)} cover={cover} over={over} calm={!!calm} paused={hidden || paused} />
         </div>
+        <AnimatePresence>
+          {about && <motion.div ref={card} key={about.title} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} role="status" className="pointer-events-none absolute top-2 left-4 z-10 w-[min(21rem,calc(100%-2rem))] rounded-xl bg-panel px-5 py-3.5 shadow-[0_4px_24px_rgb(16_32_58/0.14)]"><h2 className="text-lg leading-tight font-bold">{about.title}</h2><p className="mt-1 text-[14px] leading-snug text-pretty text-soft">{about.what}</p></motion.div>}
+        </AnimatePresence>
         <div className={`pointer-events-none min-h-[15rem] flex-1 ${draft ? "lg:min-h-56" : ""}`} />
         <AnimatePresence>
-          {beat && run && (!bare || draft) && (
+          {beat && run && (
             <motion.section ref={panel} aria-label={t("steps")} initial={{ opacity: 0, y: 48 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 48 }} transition={{ type: "spring", stiffness: 210, damping: 30 }}
-              className={`relative mx-4 mb-4 flex h-[clamp(14.5rem,36dvh,20.5rem)] lg:h-68 shrink-0 flex-col overflow-hidden rounded-2xl bg-panel shadow-[0_2px_16px_rgba(0,0,0,0.07)] ${draft ? "max-lg:h-auto lg:min-h-[17.5rem]" : ""}`}>
+              className={`relative mx-4 mb-4 z-10 flex shrink-0 flex-col overflow-hidden rounded-xl bg-panel shadow-[0_4px_24px_rgb(16_32_58/0.14)] ${draft ? "lg:h-70 tall:h-80" : "h-56 lg:h-47"}`}>
               {draft || (
                 <>
-                  <Track key={id} beats={beats} focus={focus} lang={lang} onPick={(i) => { setPlace(null); onPick(i); }} label={t("steps")} />
-                  <div className="@container min-h-0 flex-1 overflow-y-auto mask-b-from-[calc(100%-1.5rem)] px-7 pt-3 pb-6 lg:mask-b-from-[calc(100%-0.75rem)] lg:pb-3">{/* more below fades out instead of being cut through a line */}
-                    <motion.div key={`${id} ${beat.id} ${beat.kind === "playbook" && beat.running}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}><StepBody beat={beat} run={run} lang={lang} /></motion.div>
+                  <div className="flex shrink-0 items-center gap-3 border-b border-line px-3 py-1"><Track key={id} beats={beats} focus={focus} lang={lang} onPick={(i) => { setPlace(null); onPick(i); }} label={t("steps")} />{walk}</div>
+                  <div className="@container min-h-0 flex-1 overflow-y-auto mask-b-from-[calc(100%-1.5rem)] px-6 pt-2.5 pb-6 lg:mask-b-from-[calc(100%-0.75rem)] lg:pb-3">{/* more below fades out instead of being cut through a line */}
+                    <motion.div key={`${id} ${beat.id} ${beat.kind === "playbook" && beat.running}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}><StepBody beat={beat} run={run} lang={lang} slim /></motion.div>
                   </div>
                 </>
               )}
