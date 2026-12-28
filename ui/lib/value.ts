@@ -3,10 +3,10 @@ export const SEEN = { hubs: 4, failed: 9_559, late: 1_016, quit: 5 };
 /** Thu Duc tomorrow. */
 export const THU_DUC = { parcels: 885, each: 40, needed: 23, working: 16.5 };
 
-/** What the room can change: the first three at the end of tab 1, the last three with the sliders. */
+/** What the money depends on. The room can change the last three, with the sliders of tab 3. */
 export interface Deal { hubs: number; minutes: number; cost: number; share: number; price: number }
 export const MINE: Deal = { hubs: 40, minutes: 60, cost: 1, share: 50, price: 30_000 };
-export const LIMITS = { hubs: [SEEN.hubs, 999], minutes: [5, 240], cost: [0.1, 20] } as const;
+export const MOST = 20; // dollars for one failed delivery: the end of its slider
 
 /** My other estimates. A month is the four weeks that were counted. */
 export const HOUR = 5, SHIPPER = 100, QUICK = 15, RUN = 1_500, PILOT = 10_000, DAYS = 28;

@@ -5,7 +5,7 @@ export const PARTS: { id: "company" | "cost" | "cycle" | "call" | "need" | "you"
   {
     id: "company", tab: ["The company", "Công ty"],
     title: ["This company brings online orders to people’s homes.", "Công ty này giao hàng mua online đến tận nhà."],
-    intro: ["It has about 40 hubs in Ho Chi Minh City. This demo covers four: District 7, Thu Duc, Binh Thanh and Go Vap.", "Công ty có khoảng 40 hub ở TP.HCM. Bản demo này lấy bốn hub: Quận 7, Thủ Đức, Bình Thạnh và Gò Vấp."],
+    intro: ["It has about 40 hubs in Ho Chi Minh City, each with its own manager. This demo covers four: District 7, Thu Duc, Binh Thanh and Go Vap.", "Công ty có khoảng 40 hub ở TP.HCM, mỗi hub có một người quản lý. Bản demo này lấy bốn hub: Quận 7, Thủ Đức, Bình Thạnh và Gò Vấp."],
   },
   {
     id: "cost", tab: ["The problem", "Vấn đề"],
@@ -32,20 +32,20 @@ export const PARTS: { id: "company" | "cost" | "cycle" | "call" | "need" | "you"
   {
     id: "you", tab: ["Is this you?", "Có giống bạn?"],
     title: ["Is this your morning too?", "Buổi sáng của bạn có giống vậy không?"],
-    intro: ["Three questions before I show you anything. Your answers set the numbers at the end.", "Ba câu hỏi trước khi xem demo. Câu trả lời của bạn quyết định các con số ở phần cuối."],
-    note: ["The numbers already filled in are my estimates.", "Các số điền sẵn là ước lượng của tôi."],
+    intro: ["Three questions before I show you anything.", "Ba câu hỏi trước khi xem demo."],
+    note: ["These numbers are my estimates.", "Các con số này là ước lượng của tôi."],
   },
 ];
 
-/** Under the journey drawing, one line for each of its four stops. */
-export const STOPS: { name: Two; what: Two }[] = [
-  { name: ["Online shop", "Shop online"], what: ["A customer places an order.", "Khách đặt mua hàng."] },
-  { name: ["Hub", "Hub"], what: ["A small warehouse for one part of the city.", "Kho nhỏ, lo một khu vực trong thành phố."] },
-  { name: ["Shipper", "Shipper"], what: ["Brings about 40 parcels a day to people’s doors.", "Người chạy xe đi giao, khoảng 40 kiện mỗi ngày."] },
-  { name: ["Customer", "Khách hàng"], what: ["Gets the parcel at home.", "Nhận hàng tại nhà."] },
+/** Under the journey drawing, one line for each of its four stops, and the click it comes with: what belongs to the company comes at once. */
+export const STOPS: { name: Two; what: Two; click: number }[] = [
+  { name: ["Online shop", "Shop online"], what: ["A customer places an order.", "Khách đặt mua hàng."], click: 0 },
+  { name: ["Hub", "Hub"], what: ["A small warehouse for one part of the city.", "Kho nhỏ, lo một khu vực trong thành phố."], click: 1 },
+  { name: ["Shipper", "Shipper"], what: ["Brings about 40 parcels a day to people’s doors.", "Người chạy xe đi giao, khoảng 40 kiện mỗi ngày."], click: 1 },
+  { name: ["Customer", "Khách hàng"], what: ["Gets the parcel at home.", "Nhận hàng tại nhà."], click: 2 },
 ];
 export const JOB: { who: Two; asks: Two } = {
-  who: ["Each hub has a manager. Every day brings the same question:", "Mỗi hub có một người quản lý. Ngày nào cũng một câu hỏi:"],
+  who: ["The real question:", "Câu hỏi thật sự là:"],
   asks: ["“Do I have enough shippers for tomorrow’s parcels?”", "“Ngày mai có đủ shipper để giao hết hàng không?”"],
 };
 
@@ -59,7 +59,7 @@ export const COSTS: { picture: "trip" | "fine" | "more"; name: Two; what: Two }[
 export const WEEK: Two = ["Last week: 2,924 failed deliveries at the four hubs.", "Tuần trước: 2,924 lần giao thất bại ở cả bốn hub."];
 
 export const CYCLE: { picture: "short" | "loaded" | "late" | "leave"; name: Two; figure: Two; what: Two }[] = [
-  { picture: "short", name: ["Too few shippers", "Thiếu shipper"], figure: ["16 a day", "16 người/ngày"], what: ["last week’s parcels needed 18", "số kiện tuần trước cần 18"] },
+  { picture: "short", name: ["Too few shippers", "Thiếu shipper"], figure: ["16 a day", "16 người/ngày"], what: ["18 needed on average", "trung bình cần 18 người"] },
   { picture: "loaded", name: ["Too many parcels each", "Mỗi người ôm quá nhiều"], figure: ["44 each", "44 kiện/người"], what: ["a normal day is 40", "ngày thường là 40"] },
   { picture: "late", name: ["They run out of time", "Giao không kịp giờ"], figure: ["19 in 100 fail", "19/100 lần"], what: ["the week before: 15", "thất bại, tuần trước nữa là 15"] },
   { picture: "leave", name: ["New shippers quit", "Người mới bỏ việc"], figure: ["8 of 14 left", "8/14 người"], what: ["in their first 30 days", "nghỉ trong 30 ngày đầu"] },
@@ -79,13 +79,13 @@ export const GUESSES: Two[] = [["Ready", "Đủ người"], ["1 short", "Thiếu
 export const ASKS: { key: "hubs" | "minutes" | "cost"; ask: Two; unit: Two; what: Two }[] = [
   { key: "hubs", ask: ["How many hubs do you run?", "Bạn có bao nhiêu hub?"], unit: ["hubs", "hub"], what: ["Four of them are in this demo.", "Bốn hub trong số đó có trong bản demo."] },
   { key: "minutes", ask: ["How long does a manager check files each morning?", "Mỗi sáng quản lý mất bao lâu để dò file?"], unit: ["minutes", "phút"], what: ["Shift sheet, staff list and forecast, compared by hand.", "So tay lịch làm việc, danh sách nhân sự và dự báo số kiện."] },
-  { key: "cost", ask: ["What does one failed delivery cost you?", "Một lần giao thất bại tốn của bạn bao nhiêu?"], unit: ["dollars each", "đô mỗi lần"], what: ["Another trip, a call to the customer, a possible penalty.", "Thêm một chuyến, gọi lại cho khách, có thể bị phạt."] },
+  { key: "cost", ask: ["What does one failed delivery cost you?", "Một lần giao thất bại tốn của bạn bao nhiêu?"], unit: ["each", "mỗi lần"], what: ["Another trip, a call to the customer, a possible penalty.", "Thêm một chuyến, gọi lại cho khách, có thể bị phạt."] },
 ];
 
-/** `icon`: the path of a 24 × 24 line drawing. */
-export const NEEDS: { icon: string; ask: Two; short?: Two; so: Two }[] = [
-  { icon: "M12 7v5l3.5 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", ask: ["Warn me while I can still fix it.", "Báo cho tôi khi còn kịp xử lý."], so: ["Answers in seconds, from the latest files.", "Trả lời trong vài giây, từ các file mới nhất."] },
-  { icon: "M16 16l5 5M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15z", ask: ["Tell me why, and what to do first.", "Cho tôi biết vì sao, và làm gì trước."], so: ["Checks the causes the way an experienced manager would.", "Xét từng nguyên nhân như một quản lý lâu năm."] },
-  { icon: "M4 12.5l5 5L20 6.5", ask: ["Never give me a made-up number.", "Đừng bao giờ đưa con số bịa."], so: ["Shows where each number comes from, or says there is no data.", "Cho xem nguồn từng con số, hoặc nói rõ là không có dữ liệu."] },
-  { icon: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z", ask: ["Do not change our systems or send our data away.", "Đừng bắt đổi hệ thống, đừng gửi dữ liệu ra ngoài."], short: ["Do not change our systems", "Đừng bắt đổi hệ thống"], so: ["Reads the files you already have. The AI runs on your own computer.", "Đọc các file đang có. AI chạy ngay trên máy của công ty."] },
+/** `icon`: the path of a 24 × 24 line drawing, for the small list beside the chat. */
+export const NEEDS: { picture: "warn" | "why" | "source" | "local"; icon: string; ask: Two; short?: Two; so: Two }[] = [
+  { picture: "warn", icon: "M12 7v5l3.5 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", ask: ["Warn me while I can still fix it.", "Báo cho tôi khi còn kịp xử lý."], so: ["Answers in seconds, from the latest files.", "Trả lời trong vài giây, từ các file mới nhất."] },
+  { picture: "why", icon: "M16 16l5 5M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15z", ask: ["Tell me why, and what to do first.", "Cho tôi biết vì sao, và làm gì trước."], so: ["Checks the causes the way an experienced manager would.", "Xét từng nguyên nhân như một quản lý lâu năm."] },
+  { picture: "source", icon: "M4 12.5l5 5L20 6.5", ask: ["Never give me a made-up number.", "Đừng bao giờ đưa con số bịa."], so: ["Shows where each number comes from, or says there is no data.", "Cho xem nguồn từng con số, hoặc nói rõ là không có dữ liệu."] },
+  { picture: "local", icon: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z", ask: ["Do not change our systems or send our data away.", "Đừng bắt đổi hệ thống, đừng gửi dữ liệu ra ngoài."], short: ["Do not change our systems", "Đừng bắt đổi hệ thống"], so: ["Reads the files you already have. The AI runs on your own computer.", "Đọc các file đang có. AI chạy ngay trên máy của công ty."] },
 ];

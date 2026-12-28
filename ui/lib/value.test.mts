@@ -29,10 +29,10 @@ with tempfile.TemporaryDirectory() as d:
 `], { cwd: "..", encoding: "utf8" }).trim().split("\n").pop()!);
   const { tdWork, tdDays, ...seen } = db;
   assert.deepEqual(seen, SEEN);
-  // tab 1: "16 a day", "last week’s parcels needed 18", "44 each"
+  // tab 1: "16 a day", "18 needed on average", "44 each"
   const [short, loaded] = CYCLE;
   assert.ok(short.figure[0].startsWith(`${Math.round(tdDays / 7)} `) && loaded.figure[0].startsWith(`${Math.round(tdWork / tdDays)} `));
-  for (const words of short.what) assert.match(words, new RegExp(`\\b${Math.ceil(tdWork / 7 / THU_DUC.each)}$`));
+  for (const words of short.what) assert.match(words, new RegExp(`\\b${Math.ceil(tdWork / 7 / THU_DUC.each)}\\b`));
 });
 
 test("the handbook still sets the limit and the hour the request is written for", () => {

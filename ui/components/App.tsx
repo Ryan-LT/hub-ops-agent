@@ -8,7 +8,7 @@ import { NEEDS } from "@/lib/problem";
 import { toRequest } from "@/lib/request";
 import { type Beat, isBad, type Run, tour } from "@/lib/run";
 import { GUIDE, needOf, type Sample } from "@/lib/samples";
-import { isDeck, type Mode, move, useKeys, useTalk } from "@/lib/talk";
+import { isDeck, type Mode, move, open as openPage, toneOf, useKeys, useTalk } from "@/lib/talk";
 import { type Turn, useAgent } from "@/lib/useAgent";
 import Architecture from "./Architecture";
 import Chat from "./Chat";
@@ -35,7 +35,7 @@ const PAGES = ["how", "architecture", "golden", "data"] as const; // for enginee
 
 export default function App() {
   const { turns, ask, stop, reset, models } = useAgent();
-  const [talk, change] = useTalk(); // what the notes window follows: the page, the card, the language, the guess about Thu Duc and the room's own numbers
+  const [talk, change] = useTalk(); // what the notes window follows: the page, the card, the language, the guess about Thu Duc and the sliders
   const { mode, lang, guess, deal } = talk;
   const [technical, setTechnical] = useState(false); // the same answer in Live demo, drawn for engineers
   const [seen, setSeen] = useState<Partial<Record<Mode, true>>>({ problem: true }); // a page someone opened stays as they left it
@@ -48,7 +48,7 @@ export default function App() {
   const [met, setMet] = useState<number[]>([]); // the needs the demo has answered; a new chat keeps them
   const [drafts, setDrafts] = useState<Record<number, Drafting>>({}); // the requests to the city pool, by turn: what someone changed or approved
   const [drafting, setDrafting] = useState<number | null>(null); // the turn whose request is open
-  const t = ui(lang);
+  const t = ui(lang), deck = isDeck(mode);
 
   const turn = turns[active ?? turns.length - 1];
   const last = (turn?.run.beats.length ?? 0) - 1;
@@ -93,9 +93,9 @@ export default function App() {
     closeDraft();
     ask(question.trim(), settings, sample && { id: sample.id, lang });
   };
-  const go = (m: Mode) => change(() => ({ mode: m }));
+  const go = (m: Mode) => change((now) => openPage(now, m));
   if (!seen[mode]) setSeen({ ...seen, [mode]: true }); // the notes window can open a page too
-  useKeys(isDeck(mode), (by) => change((now) => move(now, by)));
+  useKeys(deck, (by) => change((now) => move(now, by)));
   const page = (m: Mode, content: ReactNode) => seen[m] && <Page on={mode === m}>{content}</Page>;
   const fresh = () => { reset(); setActive(null); setDrafts({}); closeDraft(); };
   const showSteps = () => { if (!matchMedia("(min-width: 64rem)").matches) scrollTo({ top: 0, behavior: "smooth" }); }; // on a phone the steps are above the chat
@@ -105,21 +105,16 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex min-h-dvh flex-col lg:h-dvh">
-        <header className="z-30 grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 border-b border-line bg-panel/80 px-5 py-2.5 lg:grid-cols-[1fr_auto_1fr]">
-          <h1 className="truncate text-[15px] font-semibold">Hub Ops Agent</h1>
-          <div className="order-last col-span-2 overflow-x-auto lg:order-none lg:col-span-1">
-            <nav aria-label={t("story")} className="mx-auto flex w-max gap-0.5 rounded-[9px] bg-ink/[0.07] p-0.5">
-              {STORY.map((m, i) => {
-                const on = mode === m;
-                return (
-                  <button key={m} type="button" aria-current={on ? "page" : undefined} onClick={() => go(m)} className={`flex items-center gap-1 rounded-[7px] py-[5px] pr-2 pl-1 text-[13px] font-semibold whitespace-nowrap sm:gap-2 sm:pr-5 sm:pl-2 sm:text-sm ${on ? "bg-panel shadow-[0_1px_3px_rgba(0,0,0,0.18)]" : ""}`}>
-                    <span className={`grid size-[22px] place-items-center rounded-full text-xs ${on ? "bg-ink text-white" : "bg-ink/10"}`}>{i + 1}</span>{t(m)}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
+      <div data-tone={toneOf(talk)} className="flex min-h-dvh flex-col overflow-x-clip bg-floor transition-colors duration-300 lg:h-dvh">
+        <header className={`z-30 grid grid-cols-[1fr_auto] items-center gap-x-4 px-5 lg:h-14 lg:grid-cols-[1fr_auto_1fr] ${deck ? "lg:px-[4.5vw]" : "border-b border-line bg-panel"}`}>
+          <h1 className="truncate text-[15px] font-bold tracking-tight max-lg:py-3">Hub Ops Agent</h1>
+          <nav aria-label={t("story")} className="order-last col-span-2 flex justify-center gap-1 self-stretch overflow-x-auto sm:gap-4 lg:order-none lg:col-span-1">
+            {STORY.map((m, i) => (
+              <button key={m} type="button" aria-current={mode === m ? "page" : undefined} onClick={() => go(m)} className="group relative flex items-center gap-2 px-2 py-2.5 text-sm font-semibold whitespace-nowrap text-soft after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-full hover:text-ink aria-[current]:text-ink focus-visible:-outline-offset-3 aria-[current]:after:bg-ink sm:px-3 sm:text-[15px]">
+                <span className="tabular-nums">{i + 1}</span>{t(m)}
+              </button>
+            ))}
+          </nav>
           <div className="flex items-center justify-end gap-3">
             <button type="button" popoverTarget="pages" className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-medium whitespace-nowrap hover:bg-ink/5 ${PAGES.some((m) => m === mode) ? "bg-ink/[0.07]" : "text-soft"}`}>
               {t("pages")}<svg aria-hidden viewBox="0 0 12 12" className="size-3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
@@ -181,7 +176,7 @@ export default function App() {
             {seen.overview && <Overview {...shared} hidden={technical} paused={wide || !!replaying} draft={request && <Draft key={turn!.id} request={request} lang={lang} state={drafts[turn!.id] ?? { approved: false }} onChange={(d) => setDrafts({ ...drafts, [turn!.id]: d })} onClose={closeDraft} />} />}
           </main>
         </div>
-        {page("problem", <Problem lang={lang} place={placeOf("problem", talk, change)} guess={guess} onGuess={(i) => change(() => ({ guess: i }))} deal={deal} onDeal={(to) => change(() => ({ deal: to }))} />)}
+        {page("problem", <Problem lang={lang} place={placeOf("problem", talk, change)} guess={guess} onGuess={(i) => change(() => ({ guess: i }))} />)}
         {page("value", <Value lang={lang} deal={deal} place={placeOf("value", talk, change)} onDeal={(to) => change(() => ({ deal: to }))} />)}
         {/* a new chat with the usual settings, because the page promises this exact mistake */}
         {page("how", <Harness lang={lang} busy={live} onTry={(s) => { fresh(); demo(); setModel(DEFAULT_MODEL); setPlaybooks(true); start(s.q[lang], s, { model: DEFAULT_MODEL, playbooks: true }); }} />)}
